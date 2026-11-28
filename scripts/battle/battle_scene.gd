@@ -36,6 +36,8 @@ const PREVIEW_DURATION: float = 2.0
 @onready var battle_camera: Camera2D = $BattleCamera
 @onready var left_health_panel: CharacterHealthPanel = $HUD/LeftHealthPanel
 @onready var right_health_panel: CharacterHealthPanel = $HUD/RightHealthPanel
+@onready var result_panel: Control = $HUD/ResultPanel
+@onready var result_label: Label = $HUD/ResultPanel/PanelContent/ResultLabel
 
 var _aiming: bool = false
 var _aim_start: Vector2 = Vector2.ZERO
@@ -51,6 +53,7 @@ var _active_projectiles: int = 0
 var _battle_ended: bool = false
 
 func _ready() -> void:
+    result_panel.visible = false
     battle_manager.setup_battle(turn_manager)
     background.background_changed.connect(_on_background_changed)
     stage_selector.item_selected.connect(_on_stage_selected)
@@ -116,15 +119,8 @@ func _position_health_panels() -> void:
     var panel_scale := Vector2(0.78, 0.78)
     left_health_panel.scale = panel_scale
     right_health_panel.scale = panel_scale
-    var scaled_size := Vector2(265.0, 108.0) * panel_scale
-    left_health_panel.position = Vector2(
-        left_spawn.global_position.x - scaled_size.x * 0.5,
-        left_spawn.global_position.y + 3.0
-    )
-    right_health_panel.position = Vector2(
-        right_spawn.global_position.x - scaled_size.x * 0.5,
-        right_spawn.global_position.y + 3.0
-    )
+    left_health_panel.position = Vector2(20.0, 105.0)
+    right_health_panel.position = Vector2(1054.0, 105.0)
 
 func _spawn_selected_characters() -> void:
     var left_character: CharacterBase = character_manager.spawn_character(
@@ -152,7 +148,7 @@ func _begin_aim(pointer: Vector2) -> bool:
         return false
     # 相機已經只顯示當前玩家領地，因此整個可視戰場都可用來瞄準。
     # 頂端 125 px 保留給固定 HUD，避免點選武器/場景選單時誤發射。
-    if pointer.y < 125.0:
+    if pointer.y < 205.0:
         return false
     if battle_manager.current_phase not in [BattleManager.Phase.PLAYER_ONE_TURN, BattleManager.Phase.PLAYER_TWO_TURN]:
         return false
@@ -261,6 +257,8 @@ func _on_character_died(character_id: StringName, faction_id: int) -> void:
     aim_line.clear_points()
     var winner_id := 2 if faction_id == 1 else 1
     status_label.text = "%s 倒下｜%s 獲勝" % [character_id, "右方" if winner_id == 2 else "左方"]
+    result_label.text = "%s 獲勝！" % ("右方" if winner_id == 2 else "左方")
+    result_panel.visible = true
     battle_manager.finish_battle(winner_id)
 
 func _on_phase_changed(phase: BattleManager.Phase) -> void:
@@ -299,6 +297,10 @@ func _update_camera_follow(delta: float) -> void:
 
 func _sync_stage_selector() -> void:
     var ids: Array[StringName] = [&"forest_waterfall", &"desert_ruins", &"ice_kingdom", &"lava_volcano"]
+    var names: Array[String] = ["森林瀑布", "沙漠遺跡", "冰雪王國", "熔岩火山"]
+    stage_selector.clear()
+    for stage_name in names:
+        stage_selector.add_item(stage_name)
     for index in range(ids.size()):
         if ids[index] == background.get_current_stage_id():
             stage_selector.select(index)
@@ -314,3 +316,9 @@ func _on_background_changed(stage_id: StringName, display_name: String) -> void:
     stage_label.text = "場景：%s" % display_name
     center_wall.set_stage(stage_id)
     stage_changed.emit(stage_id, display_name)
+
+func _on_restart_pressed() -> void:
+    SceneRouter.change_to("res://scenes/battle/BattleScene.tscn")
+
+func _on_menu_pressed() -> void:
+    SceneRouter.change_to("res://scenes/menu/GameHub.tscn")

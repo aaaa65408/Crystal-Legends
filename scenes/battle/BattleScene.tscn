@@ -1,42 +1,54 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=19 format=3]
 
-[ext_resource type="Script" path="res://scripts/battle/artillery_battle.gd" id="1"]
-[ext_resource type="Script" path="res://scripts/battle/terrain_field.gd" id="2"]
-[ext_resource type="Script" path="res://scripts/battle/battle_background.gd" id="3"]
-[ext_resource type="Resource" path="res://resources/stages/forest_waterfall.tres" id="4"]
-[ext_resource type="Resource" path="res://resources/stages/desert_ruins.tres" id="5"]
-[ext_resource type="Resource" path="res://resources/stages/ice_kingdom.tres" id="6"]
-[ext_resource type="Resource" path="res://resources/stages/lava_volcano.tres" id="7"]
-[ext_resource type="Script" path="res://scripts/managers/battle_manager.gd" id="8"]
-[ext_resource type="Script" path="res://scripts/managers/turn_manager.gd" id="9"]
-[ext_resource type="Script" path="res://scripts/managers/weapon_manager.gd" id="10"]
-[ext_resource type="PackedScene" path="res://scenes/characters/CharacterManager.tscn" id="11"]
-[ext_resource type="PackedScene" path="res://scenes/weapons/ProjectileBase.tscn" id="12"]
+[ext_resource type="Script" path="res://scripts/battle/battle_scene.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/battle/battle_background.gd" id="2"]
+[ext_resource type="Resource" path="res://resources/stages/forest_waterfall.tres" id="3"]
+[ext_resource type="Resource" path="res://resources/stages/desert_ruins.tres" id="4"]
+[ext_resource type="Resource" path="res://resources/stages/ice_kingdom.tres" id="5"]
+[ext_resource type="Resource" path="res://resources/stages/lava_volcano.tres" id="6"]
+[ext_resource type="PackedScene" path="res://scenes/battle/CenterWall.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://scenes/battle/Ground.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://scenes/battle/ArenaBounds.tscn" id="9"]
+[ext_resource type="PackedScene" path="res://scenes/characters/CharacterManager.tscn" id="10"]
+[ext_resource type="PackedScene" path="res://scenes/weapons/ProjectileBase.tscn" id="11"]
+[ext_resource type="PackedScene" path="res://scenes/ui/CharacterHealthPanel.tscn" id="12"]
+[ext_resource type="PackedScene" path="res://scenes/effects/HitEffect.tscn" id="13"]
+[ext_resource type="Script" path="res://scripts/managers/battle_manager.gd" id="14"]
+[ext_resource type="Script" path="res://scripts/managers/turn_manager.gd" id="15"]
+[ext_resource type="Script" path="res://scripts/managers/weapon_manager.gd" id="16"]
+[ext_resource type="Script" path="res://scripts/managers/damage_system.gd" id="17"]
+[ext_resource type="Script" path="res://scripts/managers/effect_manager.gd" id="18"]
 
 [node name="BattleScene" type="Node2D"]
 script = ExtResource("1")
 
-[node name="Camera2D" type="Camera2D" parent="."]
-position = Vector2(640, 360)
-zoom = Vector2(1, 1)
-enabled = true
-
 [node name="Background" type="Sprite2D" parent="."]
 z_index = -100
-script = ExtResource("3")
-stages = [ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7")]
+script = ExtResource("2")
+stages = [ExtResource("3"), ExtResource("4"), ExtResource("5"), ExtResource("6")]
 default_stage_id = &"forest_waterfall"
 
 [node name="Arena" type="Node2D" parent="."]
 
-[node name="Terrain" type="Node2D" parent="Arena"]
-script = ExtResource("2")
+[node name="Ground" parent="Arena" instance=ExtResource("8")]
+
+[node name="CenterWall" parent="Arena" instance=ExtResource("7")]
+
+[node name="ArenaBounds" parent="Arena" instance=ExtResource("9")]
+
+[node name="SpawnPoints" type="Node2D" parent="Arena"]
+
+[node name="LeftSpawn" type="Marker2D" parent="Arena/SpawnPoints"]
+position = Vector2(260, 600)
+
+[node name="RightSpawn" type="Marker2D" parent="Arena/SpawnPoints"]
+position = Vector2(1020, 600)
 
 [node name="Characters" type="Node2D" parent="."]
 
 [node name="Projectiles" type="Node2D" parent="."]
 
-[node name="AimLine" type="Line2D" parent="."]
+[node name="AimTrajectory" type="Line2D" parent="."]
 z_index = 20
 width = 3.0
 default_color = Color(1, 0.9, 0.35, 0.95)
@@ -45,14 +57,124 @@ antialiased = true
 [node name="Managers" type="Node" parent="."]
 
 [node name="BattleManager" type="Node" parent="Managers"]
-script = ExtResource("8")
+script = ExtResource("14")
 
 [node name="TurnManager" type="Node" parent="Managers"]
-script = ExtResource("9")
+script = ExtResource("15")
+
+[node name="CharacterManager" parent="Managers" instance=ExtResource("10")]
 
 [node name="WeaponManager" type="Node2D" parent="Managers"]
-script = ExtResource("10")
-projectile_scene = ExtResource("12")
+script = ExtResource("16")
+projectile_scene = ExtResource("11")
 projectile_container = NodePath("../../Projectiles")
 
-[node name="CharacterManager" parent="Managers" instance=ExtResource("11")]
+[node name="DamageSystem" type="Node" parent="Managers"]
+script = ExtResource("17")
+
+[node name="EffectManager" type="Node2D" parent="Managers"]
+script = ExtResource("18")
+hit_effect_scene = ExtResource("13")
+
+[node name="BattleCamera" type="Camera2D" parent="."]
+position = Vector2(260, 445)
+zoom = Vector2(2, 2)
+enabled = true
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="TopBar" type="PanelContainer" parent="HUD"]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 1264.0
+offset_bottom = 88.0
+
+[node name="TopBarContent" type="HBoxContainer" parent="HUD/TopBar"]
+theme_override_constants/separation = 14
+layout_mode = 2
+
+[node name="StageSelector" type="OptionButton" parent="HUD/TopBar/TopBarContent"]
+custom_minimum_size = Vector2(150, 42)
+layout_mode = 2
+
+[node name="WeaponSelector" type="OptionButton" parent="HUD/TopBar/TopBarContent"]
+custom_minimum_size = Vector2(150, 42)
+layout_mode = 2
+
+[node name="StageLabel" type="Label" parent="HUD/TopBar/TopBarContent"]
+custom_minimum_size = Vector2(190, 0)
+layout_mode = 2
+text = "場景：森林瀑布"
+vertical_alignment = 1
+
+[node name="StatusLabel" type="Label" parent="HUD/TopBar/TopBarContent"]
+size_flags_horizontal = 3
+layout_mode = 2
+text = "準備開始"
+vertical_alignment = 1
+
+[node name="HelpLabel" type="Label" parent="HUD"]
+offset_left = 20.0
+offset_top = 650.0
+offset_right = 1260.0
+offset_bottom = 704.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.04, 0.04, 0.06, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 18
+text = "拖曳調整角度，按住蓄力，放開投擲"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ChargeBar" type="ProgressBar" parent="HUD"]
+offset_left = 440.0
+offset_top = 615.0
+offset_right = 840.0
+offset_bottom = 635.0
+show_percentage = false
+value = 0.0
+
+[node name="LeftHealthPanel" parent="HUD" instance=ExtResource("12")]
+offset_left = 20.0
+offset_top = 105.0
+
+[node name="RightHealthPanel" parent="HUD" instance=ExtResource("12")]
+offset_left = 995.0
+offset_top = 105.0
+
+[node name="ResultPanel" type="PanelContainer" parent="HUD"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -210.0
+offset_top = -125.0
+offset_right = 210.0
+offset_bottom = 125.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PanelContent" type="VBoxContainer" parent="HUD/ResultPanel"]
+theme_override_constants/separation = 18
+layout_mode = 2
+
+[node name="ResultLabel" type="Label" parent="HUD/ResultPanel/PanelContent"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "左方獲勝！"
+horizontal_alignment = 1
+
+[node name="RestartButton" type="Button" parent="HUD/ResultPanel/PanelContent"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "再戰一次"
+
+[node name="MenuButton" type="Button" parent="HUD/ResultPanel/PanelContent"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "返回大廳"
+
+[connection signal="pressed" from="HUD/ResultPanel/PanelContent/RestartButton" to="." method="_on_restart_pressed"]
+[connection signal="pressed" from="HUD/ResultPanel/PanelContent/MenuButton" to="." method="_on_menu_pressed"]
