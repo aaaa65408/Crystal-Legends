@@ -1,5 +1,7 @@
 extends Control
 ## 單人冒險戰鬥：方向移動、角度、蓄力、拋射、道具與敵人回合。
+## Core gameplay safety improvements: synchronized trajectory sampling, directional aiming,
+## action-state guards, and prevention of stale async callbacks after leaving the scene.
 
 const STAGE_BACKGROUNDS := {
     &"forest_waterfall": "res://assets/backgrounds/01_森林瀑布.png",
@@ -12,6 +14,12 @@ const CHARACTER_COLORS := {&"lia":Color(0.72,0.55,0.96), &"mia":Color(1.0,0.55,0
 const GRAVITY := 520.0
 const MUZZLE_OFFSET := Vector2(34, -38)
 const POWER_SPEED_SCALE := 8.5
+const TRAJECTORY_STEP := 0.04
+const TRAJECTORY_SAMPLE_COUNT := 60
+const PROJECTILE_HIT_RADIUS := 46.0
+const PLAYER_MAX_HP := 540.0
+const ENEMY_MAX_HP := 420.0
+const MAX_STAMINA := 240.0
 const ParticleProfileDBScript = preload("res://addons/ddt_battle_reference/particle_profile_db.gd")
 const SourceParticleBurstScript = preload("res://scripts/effects/source_particle_burst.gd")
 
@@ -36,9 +44,9 @@ var projectile_velocity := Vector2.ZERO
 var projectile_position := Vector2.ZERO
 var player_position := Vector2(300,430)
 var enemy_position := Vector2(930,420)
-var player_hp := 540.0
-var enemy_hp := 420.0
-var stamina := 240.0
+var player_hp := PLAYER_MAX_HP
+var enemy_hp := ENEMY_MAX_HP
+var stamina := MAX_STAMINA
 var shield_active := false
 var power_item_active := false
 var battle_over := false
@@ -47,6 +55,8 @@ var current_character: StringName = &"lia"
 var enemy_turn_active: bool = false
 var shot_damage_multiplier: float = 1.0
 var particle_profile_db
+var _leaving_scene := false
+var _projectile_owner_position := Vector2.ZERO
 
 func _ready() -> void:
     current_character = GameSession.player_character_id
@@ -58,33 +68,73 @@ func _ready() -> void:
     _update_bars()
     _update_trajectory()
 
+func _exit_tree() -> void:
+    _leaving_scene = true
+    move_left = false
+    move_right = false
+    charge_held = false
+
 func _process(delta: float) -> void:
-    if battle_over or enemy_turn_active:
+    if battle_over or enemy_turn_active or _leaving_scene:
         return
+
     if move_left:
         player_position.x = maxf(100.0, player_position.x - 190.0 * delta)
     if move_right:
         player_position.x = minf(650.0, player_position.x + 190.0 * delta)
     if player:
         player.position = player_position
+
     if charge_held and is_instance_valid(power_slider):
         power_slider.value = minf(100.0, power_slider.value + delta * 28.0)
+
     if projectile_active:
-        var previous_position: Vector2 = projectile_position
-        projectile_velocity.y += GRAVITY * delta
-        projectile_position += projectile_velocity * delta
-        projectile_label.position = projectile_position
-        var closest_point: Vector2 = _closest_point_on_segment(enemy_position, previous_position, projectile_position)
-        if closest_point.distance_to(enemy_position) <= 46.0:
-            projectile_position = closest_point
-            projectile_label.position = projectile_position
-            _hit_enemy()
-        elif projectile_position.y > 555.0 or projectile_position.x > 1240.0 or projectile_position.x < 0.0:
-            _missed()
+        _advance_projectile(delta)
     elif not move_left and not move_right:
         _update_trajectory()
 
+func _advance_projectile(delta: float) -> void:
+    if not is_instance_valid(projectile_label):
+        _finish_projectile(false)
+        return
+
+    # Split large frame deltas into smaller steps so the swept segment cannot
+    # skip the enemy during a brief frame hitch.
+    var safe_delta := clampf(delta, 0.0, 0.25)
+    var steps := maxi(1, ceili(safe_delta / 0.016))
+    var step_delta := safe_delta / float(steps)
+
+    for _step in range(steps):
+        if not projectile_active:
+            return
+        var previous_position := projectile_position
+        projectile_velocity.y += GRAVITY * step_delta
+        projectile_position += projectile_velocity * step_delta
+        projectile_label.position = projectile_position
+
+        var closest_point := _closest_point_on_segment(enemy_position, previous_position, projectile_position)
+        if closest_point.distance_to(enemy_position) <= PROJECTILE_HIT_RADIUS:
+            projectile_position = closest_point
+            projectile_label.position = projectile_position
+            _hit_enemy()
+            return
+
+        # A return trajectory can damage the player after leaving the muzzle
+        # clearance. This mirrors the self-hit rule in the two-player projectile.
+        var self_point := _closest_point_on_segment(_projectile_owner_position, previous_position, projectile_position)
+        if projectile_position.distance_to(_projectile_owner_position) >= 80.0 and self_point.distance_to(_projectile_owner_position) <= PROJECTILE_HIT_RADIUS:
+            projectile_position = self_point
+            projectile_label.position = projectile_position
+            _hit_player_from_own_projectile()
+            return
+
+        if projectile_position.y > 555.0 or projectile_position.x > 1240.0 or projectile_position.x < 0.0:
+            _missed()
+            return
+
 func _unhandled_input(event: InputEvent) -> void:
+    if battle_over or enemy_turn_active or projectile_active or _leaving_scene:
+        return
     var key_event := event as InputEventKey
     if key_event == null:
         return
@@ -96,19 +146,19 @@ func _unhandled_input(event: InputEvent) -> void:
             move_right = false
         elif (key_event.keycode == KEY_SPACE or key_event.keycode == KEY_ENTER) and charge_held:
             charge_held = false
-            if not battle_over and not enemy_turn_active:
-                _fire()
+            _fire()
         return
 
-    if battle_over or enemy_turn_active or key_event.echo:
+    if key_event.echo:
         return
     if key_event.keycode == KEY_LEFT or key_event.keycode == KEY_A:
         move_left = true
     elif key_event.keycode == KEY_RIGHT or key_event.keycode == KEY_D:
         move_right = true
     elif key_event.keycode == KEY_SPACE or key_event.keycode == KEY_ENTER:
-        charge_held = true
-        status_label.text = "蓄力中……放開按鍵即可開炮。"
+        if not charge_held:
+            charge_held = true
+            status_label.text = "蓄力中……放開按鍵即可發射。"
 
 func _build_world() -> void:
     var bg := TextureRect.new()
@@ -140,7 +190,7 @@ func _build_world() -> void:
     add_child(player)
 
     enemy_label = Label.new()
-    enemy_label.text = "🐝\n毒針蜂"
+    enemy_label.text = "🐝\\n毒針蜂"
     enemy_label.position = enemy_position-Vector2(50,90)
     enemy_label.size = Vector2(100,90)
     enemy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -180,7 +230,7 @@ func _build_hud() -> void:
     var exit := _button("離開",Color(0.32,0.19,0.20),40)
     exit.position=Vector2(1120,28)
     exit.size=Vector2(105,40)
-    exit.pressed.connect(func(): SceneRouter.change_to("res://scenes/menu/ModeSelect.tscn"))
+    exit.pressed.connect(_leave_battle)
     add_child(exit)
 
     var enemy_panel := _panel(Vector2(825,92),Vector2(420,76),Color(0.06,0.035,0.04,0.78))
@@ -244,17 +294,17 @@ func _build_hud() -> void:
     item_title.position=Vector2(902,578)
     item_title.size=Vector2(180,22)
     add_child(item_title)
-    var heal:=_button("♥\n補血",Color(0.56,0.17,0.28),58)
+    var heal:=_button("♥\\n補血",Color(0.56,0.17,0.28),58)
     heal.position=Vector2(900,610)
     heal.size=Vector2(82,76)
     heal.pressed.connect(_use_heal)
     add_child(heal)
-    var boost:=_button("⚡\n強化",Color(0.55,0.36,0.12),58)
+    var boost:=_button("⚡\\n強化",Color(0.55,0.36,0.12),58)
     boost.position=Vector2(990,610)
     boost.size=Vector2(82,76)
     boost.pressed.connect(_use_power)
     add_child(boost)
-    var shield:=_button("◆\n護盾",Color(0.15,0.36,0.56),58)
+    var shield:=_button("◆\\n護盾",Color(0.15,0.36,0.56),58)
     shield.position=Vector2(1080,610)
     shield.size=Vector2(82,76)
     shield.pressed.connect(_use_shield)
@@ -290,24 +340,37 @@ func _build_hud() -> void:
 func _load_player_animation() -> void:
     var frames:=SpriteFrames.new()
     var root_path: String = "res://assets/characters/%s/" % String(current_character)
-    var action_counts: Dictionary={"idle":5,"aim":6,"throw":7,"hit":6,"down":6,"win":6}
+    var action_counts: Dictionary={ "idle":5, "aim":6, "throw":7, "hit":6, "down":6, "win":6 }
     for action in action_counts.keys():
         frames.add_animation(action)
         var idle_fps: float = 5.0 if current_character == &"mia" else 8.0
         frames.set_animation_speed(action, idle_fps if action == "idle" else 12.0)
-        frames.set_animation_loop(action,action=="idle")
+        frames.set_animation_loop(action,action== "idle")
         for i in range(int(action_counts[action])):
-            var frame_path: String = "%s%s/%02d.png" % [root_path,action,i]
+            var frame_path: String = "%s%s/%02d.png" % [root_path, action, i]
             if ResourceLoader.exists(frame_path):
                 frames.add_frame(action,load(frame_path))
     player.sprite_frames=frames
-    player.play("idle")
+    if frames.get_frame_count("idle") == 0:
+        push_warning("AdventureBattle: missing idle frames for %s" % String(current_character))
+    else:
+        player.play("idle")
+
+func _get_aim_direction() -> Vector2:
+    var angle: float = deg_to_rad(angle_slider.value if is_instance_valid(angle_slider) else 32.0)
+    var facing := 1.0
+    if is_instance_valid(player):
+        facing = -1.0 if player.scale.x < 0.0 else 1.0
+    return Vector2(facing * cos(angle), -sin(angle))
 
 func _get_launch_velocity() -> Vector2:
-    var angle: float = deg_to_rad(angle_slider.value if is_instance_valid(angle_slider) else 32.0)
     var charge: float = power_slider.value if is_instance_valid(power_slider) else 78.0
     var force: float = charge * POWER_SPEED_SCALE
-    return Vector2(force * cos(angle), -force * sin(angle))
+    return _get_aim_direction() * force
+
+func _get_launch_origin() -> Vector2:
+    var direction := _get_aim_direction()
+    return player_position + Vector2(direction.x * absf(MUZZLE_OFFSET.x), MUZZLE_OFFSET.y)
 
 func _closest_point_on_segment(point: Vector2, segment_start: Vector2, segment_end: Vector2) -> Vector2:
     var segment: Vector2 = segment_end - segment_start
@@ -340,18 +403,21 @@ func _update_trajectory() -> void:
     if projectile_active or not is_instance_valid(trajectory):
         return
     trajectory.clear_points()
-    var v: Vector2 = _get_launch_velocity()
-    var pos: Vector2 = player_position + MUZZLE_OFFSET
-    for i in range(24):
-        trajectory.add_point(pos)
-        v.y+=GRAVITY*0.055
-        pos+=v*0.055
+    var origin := _get_launch_origin()
+    var velocity := _get_launch_velocity()
+    var gravity := Vector2(0.0, GRAVITY)
+    for i in range(TRAJECTORY_SAMPLE_COUNT):
+        var time := TRAJECTORY_STEP * float(i)
+        trajectory.add_point(origin + velocity * time + 0.5 * gravity * time * time)
 
 func _begin_charge() -> void:
-    if projectile_active or battle_over or enemy_turn_active:
+    if projectile_active or battle_over or enemy_turn_active or _leaving_scene or charge_held:
+        return
+    if stamina < 20.0:
+        status_label.text = "體力不足！"
         return
     charge_held = true
-    status_label.text = "蓄力中……放開按鈕即可開炮。"
+    status_label.text = "蓄力中……放開按鈕即可發射。"
 
 func _release_charge() -> void:
     if not charge_held:
@@ -360,57 +426,86 @@ func _release_charge() -> void:
     _fire()
 
 func _fire() -> void:
-    if projectile_active or battle_over or enemy_turn_active or enemy_hp <= 0:
+    if projectile_active or battle_over or enemy_turn_active or _leaving_scene or enemy_hp <= 0.0:
         return
-    if stamina<20:
-        status_label.text="體力不足！"
+    if stamina < 20.0:
+        status_label.text = "體力不足！"
         return
-    stamina=maxf(0,stamina-20)
+
+    stamina = maxf(0.0, stamina - 20.0)
     _update_bars()
-    player.play("throw")
+    if is_instance_valid(player) and player.sprite_frames != null and player.sprite_frames.has_animation("throw") and player.sprite_frames.get_frame_count("throw") > 0:
+        player.play("throw")
+
     shot_damage_multiplier = 1.25 if power_item_active else 1.0
     power_item_active = false
     projectile_velocity = _get_launch_velocity()
-    projectile_position = player_position + MUZZLE_OFFSET
+    projectile_position = _get_launch_origin()
+    _projectile_owner_position = player_position
     _spawn_source_burst(projectile_position, "51036")
-    projectile_label.position=projectile_position
-    projectile_label.visible=true
-    projectile_active=true
+    projectile_label.position = projectile_position
+    projectile_label.visible = true
+    projectile_active = true
     trajectory.clear_points()
-    status_label.text="發射！"
-    await get_tree().create_timer(0.7).timeout
-    if is_instance_valid(player) and not projectile_active and not battle_over:
-        player.play("idle")
+    status_label.text = "發射！"
 
 func _hit_enemy() -> void:
+    if not projectile_active:
+        return
     _spawn_source_burst(projectile_position, "500231")
     _spawn_source_burst(projectile_position, "51036")
-    projectile_active=false
-    projectile_label.visible=false
+    _finish_projectile(true)
     var damage: int = roundi((85.0 + power_slider.value * 1.5) * shot_damage_multiplier)
-    enemy_hp=maxf(0,enemy_hp-damage)
-    enemy_hp_bar.value=enemy_hp
-    status_label.text="命中！造成 %d 點傷害" % damage
-    shots+=1
-    if enemy_hp<=0:
-        battle_over=true
-        player.play("win")
-        status_label.text="勝利！毒針蜂已被擊敗。"
-        turn_label.text="關卡完成　｜　獲得經驗與金幣"
+    enemy_hp = maxf(0.0, enemy_hp - damage)
+    if is_instance_valid(enemy_hp_bar):
+        enemy_hp_bar.value = enemy_hp
+    status_label.text = "命中！造成 %d 點傷害" % damage
+    shots += 1
+
+    if enemy_hp <= 0.0:
+        battle_over = true
+        _play_player_animation("win")
+        status_label.text = "勝利！毒針蜂已被擊敗。"
+        turn_label.text = "關卡完成　｜　獲得經驗與金幣"
+        _show_battle_result(true)
     else:
         _enemy_turn()
 
-func _missed() -> void:
-    _spawn_source_burst(projectile_position, "51036")
+func _hit_player_from_own_projectile() -> void:
+    if not projectile_active:
+        return
+    _spawn_source_burst(projectile_position, "500231")
+    _finish_projectile(true)
+    player_hp = maxf(0.0, player_hp - roundf(45.0 * shot_damage_multiplier))
     shot_damage_multiplier = 1.0
-    projectile_active=false
-    projectile_label.visible=false
-    shots+=1
-    status_label.text="沒有命中，再調整角度與蓄力。"
+    _update_bars()
+    status_label.text = "投射物反彈命中自己！"
+    shots += 1
+    if player_hp <= 0.0:
+        _end_battle(false)
+    else:
+        _enemy_turn()
+
+func _finish_projectile(hit: bool) -> void:
+    projectile_active = false
+    if is_instance_valid(projectile_label):
+        projectile_label.visible = false
+    if not hit:
+        shot_damage_multiplier = 1.0
+    if is_instance_valid(trajectory):
+        trajectory.clear_points()
+
+func _missed() -> void:
+    if not projectile_active:
+        return
+    _spawn_source_burst(projectile_position, "51036")
+    _finish_projectile(false)
+    shots += 1
+    status_label.text = "沒有命中，再調整角度與蓄力。"
     _enemy_turn()
 
 func _enemy_turn() -> void:
-    if battle_over or enemy_turn_active:
+    if battle_over or enemy_turn_active or _leaving_scene:
         return
     enemy_turn_active = true
     charge_held = false
@@ -418,61 +513,105 @@ func _enemy_turn() -> void:
     move_right = false
     turn_label.text = "敵人行動中　｜　請稍候"
     await get_tree().create_timer(0.9).timeout
-    if battle_over:
+    if not is_inside_tree() or _leaving_scene or battle_over:
         enemy_turn_active = false
         return
-    player.play("hit")
-    var damage:=18 if shield_active else 32
-    shield_active=false
-    player_hp=maxf(0,player_hp-damage)
-    stamina=minf(240,stamina+25)
+
+    _play_player_animation("hit")
+    var damage := 18.0 if shield_active else 32.0
+    shield_active = false
+    player_hp = maxf(0.0, player_hp - damage)
+    stamina = minf(MAX_STAMINA, stamina + 25.0)
     _update_bars()
-    if player_hp<=0:
-        battle_over=true
-        player.play("down")
-        status_label.text="冒險失敗！請重新挑戰。"
+
+    if player_hp <= 0.0:
         enemy_turn_active = false
-        var retry:=_button("重新挑戰",Color(0.72,0.26,0.14),48)
-        retry.position=Vector2(520,430)
-        retry.size=Vector2(240,54)
-        retry.pressed.connect(func(): SceneRouter.change_to("res://scenes/menu/MainMenu.tscn"))
-        add_child(retry)
+        _end_battle(false)
     else:
-        player.play("idle")
-        status_label.text="敵人攻擊造成 %d 點傷害，體力恢復。" % damage
+        _play_player_animation("idle")
+        status_label.text = "敵人攻擊造成 %d 點傷害，體力恢復。" % roundi(damage)
         turn_label.text = "你的回合　｜　調整角度與蓄力"
         enemy_turn_active = false
         _update_trajectory()
 
 func _use_heal() -> void:
-    if battle_over or player_hp<=0:
+    if not _can_use_item():
         return
-    player_hp=minf(540,player_hp+120)
+    var healed := minf(120.0, PLAYER_MAX_HP - player_hp)
+    if healed <= 0.0:
+        status_label.text = "生命值已滿，不需要補血。"
+        return
+    player_hp += healed
     _update_bars()
-    status_label.text="使用治療藥水，恢復 120 生命。"
+    status_label.text = "使用治療藥水，恢復 %d 生命。" % roundi(healed)
 
 func _use_power() -> void:
-    if battle_over:
+    if not _can_use_item():
         return
-    power_item_active=true
-    status_label.text="威力強化已啟用，下一發傷害提升 25%。"
+    power_item_active = true
+    status_label.text = "威力強化已啟用，下一發傷害提升 25%。"
 
 func _use_shield() -> void:
+    if not _can_use_item():
+        return
+    shield_active = true
+    status_label.text = "護盾已啟用，下次受到的傷害降低。"
+
+func _can_use_item() -> bool:
+    return not battle_over and not enemy_turn_active and not projectile_active and not _leaving_scene and player_hp > 0.0
+
+func _leave_battle() -> void:
+    if _leaving_scene:
+        return
+    _leaving_scene = true
+    SceneRouter.change_to("res://scenes/menu/ModeSelect.tscn")
+
+func _show_battle_result(victory: bool) -> void:
+    var result := _panel(Vector2(440,250), Vector2(400,190), Color(0.025,0.045,0.08,0.94))
+    result.z_index = 30
+    add_child(result)
+    var title := _label("冒險勝利！" if victory else "冒險失敗", 28, Color(1.0,0.88,0.58))
+    title.position = Vector2(470,270)
+    title.size = Vector2(340,40)
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    add_child(title)
+    var detail := _label("總投擲次數：%d" % shots, 17, Color(0.90,0.93,1.0))
+    detail.position = Vector2(470,322)
+    detail.size = Vector2(340,30)
+    detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    add_child(detail)
+    var back := _button("返回關卡地圖", Color(0.22,0.44,0.40), 46)
+    back.position = Vector2(525,370)
+    back.size = Vector2(230,48)
+    back.pressed.connect(func(): SceneRouter.change_to("res://scenes/menu/ModeSelect.tscn"))
+    add_child(back)
+
+func _end_battle(victory: bool) -> void:
     if battle_over:
         return
-    shield_active=true
-    status_label.text="護盾已啟用，下次受到的傷害降低。"
+    battle_over = true
+    enemy_turn_active = false
+    _play_player_animation("down" if not victory else "win")
+    status_label.text = "冒險勝利！" if victory else "冒險失敗！請重新挑戰。"
+    turn_label.text = "關卡完成" if victory else "挑戰失敗"
+    _show_battle_result(victory)
+
+func _play_player_animation(animation_name: StringName) -> void:
+    if not is_instance_valid(player) or player.sprite_frames == null:
+        return
+    if player.sprite_frames.has_animation(animation_name) and player.sprite_frames.get_frame_count(animation_name) > 0:
+        player.play(animation_name)
 
 func _update_bars() -> void:
     if is_instance_valid(player_hp_bar):
-        player_hp_bar.max_value=540
-        player_hp_bar.value=player_hp
+        player_hp_bar.max_value = PLAYER_MAX_HP
+        player_hp_bar.value = player_hp
     if is_instance_valid(enemy_hp_bar):
-        enemy_hp_bar.max_value=420
-        enemy_hp_bar.value=enemy_hp
+        enemy_hp_bar.max_value = ENEMY_MAX_HP
+        enemy_hp_bar.value = enemy_hp
     if is_instance_valid(stamina_bar):
-        stamina_bar.max_value=240
-        stamina_bar.value=stamina
+        stamina_bar.max_value = MAX_STAMINA
+        stamina_bar.value = stamina
 
 func _bar(pos: Vector2, size: Vector2, fill: Color) -> ProgressBar:
     var b:=ProgressBar.new()
