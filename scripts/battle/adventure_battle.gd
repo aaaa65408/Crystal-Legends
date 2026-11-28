@@ -479,16 +479,16 @@ func _hit_enemy() -> void:
 func _impact_terrain() -> void:
     if not projectile_active:
         return
-    const BLAST_RADIUS: float = 76.0
-    const CRATER_DEPTH: float = 82.0
+    var blast_radius: float = 76.0
+    var crater_depth: float = 82.0
     _spawn_source_burst(projectile_position, "500231")
     _spawn_source_burst(projectile_position, "51036")
-    terrain_manager.call("apply_explosion", projectile_position, BLAST_RADIUS, CRATER_DEPTH)
+    terrain_manager.call("apply_explosion", projectile_position, blast_radius, crater_depth)
 
     var enemy_distance := projectile_position.distance_to(enemy_position)
     var dealt_damage := 0
-    if enemy_distance <= BLAST_RADIUS + PROJECTILE_HIT_RADIUS:
-        var falloff := 1.0 - clampf(enemy_distance / (BLAST_RADIUS + PROJECTILE_HIT_RADIUS), 0.0, 1.0)
+    if enemy_distance <= blast_radius + PROJECTILE_HIT_RADIUS:
+        var falloff := 1.0 - clampf(enemy_distance / (blast_radius + PROJECTILE_HIT_RADIUS), 0.0, 1.0)
         dealt_damage = roundi((35.0 + 85.0 * falloff) * shot_damage_multiplier)
         enemy_hp = maxf(0.0, enemy_hp - dealt_damage)
         if is_instance_valid(enemy_hp_bar):
