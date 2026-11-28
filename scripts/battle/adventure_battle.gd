@@ -10,6 +10,10 @@ const STAGE_BACKGROUNDS := {
 const CHARACTER_NAMES := {&"lia":"莉亞", &"mia":"米雅", &"eve":"艾芙"}
 const CHARACTER_COLORS := {&"lia":Color(0.72,0.55,0.96), &"mia":Color(1.0,0.55,0.68), &"eve":Color(0.78,0.56,1.0)}
 const GRAVITY := 520.0
+const MUZZLE_OFFSET := Vector2(34, -38)
+const POWER_SPEED_SCALE := 8.5
+const ParticleProfileDBScript = preload("res://addons/ddt_battle_reference/particle_profile_db.gd")
+const SourceParticleBurstScript = preload("res://scripts/effects/source_particle_burst.gd")
 
 var player: AnimatedSprite2D
 var enemy_label: Label
@@ -40,17 +44,22 @@ var power_item_active := false
 var battle_over := false
 var shots := 0
 var current_character: StringName = &"lia"
+var enemy_turn_active: bool = false
+var shot_damage_multiplier: float = 1.0
+var particle_profile_db
 
 func _ready() -> void:
     current_character = GameSession.player_character_id
     _build_world()
     _build_hud()
     _load_player_animation()
+    particle_profile_db = ParticleProfileDBScript.new()
+    particle_profile_db.load_json()
     _update_bars()
     _update_trajectory()
 
 func _process(delta: float) -> void:
-    if battle_over:
+    if battle_over or enemy_turn_active:
         return
     if move_left:
         player_position.x = maxf(100.0, player_position.x - 190.0 * delta)
@@ -61,17 +70,23 @@ func _process(delta: float) -> void:
     if charge_held and is_instance_valid(power_slider):
         power_slider.value = minf(100.0, power_slider.value + delta * 28.0)
     if projectile_active:
+        var previous_position: Vector2 = projectile_position
         projectile_velocity.y += GRAVITY * delta
         projectile_position += projectile_velocity * delta
         projectile_label.position = projectile_position
-        if projectile_position.x >= enemy_position.x - 35 and absf(projectile_position.y-enemy_position.y) < 125:
+        var closest_point: Vector2 = _closest_point_on_segment(enemy_position, previous_position, projectile_position)
+        if closest_point.distance_to(enemy_position) <= 46.0:
+            projectile_position = closest_point
+            projectile_label.position = projectile_position
             _hit_enemy()
-        elif projectile_position.y > 555 or projectile_position.x > 1240 or projectile_position.x < 0:
+        elif projectile_position.y > 555.0 or projectile_position.x > 1240.0 or projectile_position.x < 0.0:
             _missed()
     elif not move_left and not move_right:
         _update_trajectory()
 
 func _unhandled_input(event: InputEvent) -> void:
+    if battle_over or enemy_turn_active:
+        return
     if event is InputEventKey and event.pressed and not event.echo:
         if event.keycode == KEY_LEFT or event.keycode == KEY_A:
             move_left = true
@@ -193,7 +208,7 @@ func _build_hud() -> void:
 
     var aim_panel:=_panel(Vector2(395,572),Vector2(465,130),Color(0.025,0.045,0.08,0.86))
     add_child(aim_panel)
-    angle_value=_label("角度 37°",15,Color(1,0.91,0.66))
+    angle_value=_label("角度 32°",15,Color(1,0.91,0.66))
     angle_value.position=Vector2(414,578)
     angle_value.size=Vector2(170,22)
     add_child(angle_value)
@@ -283,6 +298,31 @@ func _load_player_animation() -> void:
     player.sprite_frames=frames
     player.play("idle")
 
+func _get_launch_velocity() -> Vector2:
+    var angle: float = deg_to_rad(angle_slider.value if is_instance_valid(angle_slider) else 32.0)
+    var charge: float = power_slider.value if is_instance_valid(power_slider) else 78.0
+    var force: float = charge * POWER_SPEED_SCALE
+    return Vector2(force * cos(angle), -force * sin(angle))
+
+func _closest_point_on_segment(point: Vector2, segment_start: Vector2, segment_end: Vector2) -> Vector2:
+    var segment: Vector2 = segment_end - segment_start
+    var length_squared: float = segment.length_squared()
+    if length_squared <= 0.0001:
+        return segment_start
+    var weight: float = clampf((point - segment_start).dot(segment) / length_squared, 0.0, 1.0)
+    return segment_start + segment * weight
+
+func _spawn_source_burst(at_position: Vector2, profile_id: String) -> void:
+    if particle_profile_db == null:
+        return
+    var profile: Dictionary = particle_profile_db.get_profile(profile_id)
+    if profile.is_empty():
+        return
+    var burst = SourceParticleBurstScript.new()
+    burst.position = at_position
+    add_child(burst)
+    burst.configure(profile)
+
 func _on_angle_changed(value: float) -> void:
     angle_value.text="角度 %d°" % roundi(value)
     _update_trajectory()
@@ -295,17 +335,15 @@ func _update_trajectory() -> void:
     if projectile_active or not is_instance_valid(trajectory):
         return
     trajectory.clear_points()
-    var angle:=deg_to_rad(angle_slider.value if is_instance_valid(angle_slider) else 32.0)
-    var force: float=(power_slider.value if is_instance_valid(power_slider) else 78.0)*8.5
-    var v:=Vector2(force*cos(angle),-force*sin(angle))
-    var pos:=player_position+Vector2(34,-38)
+    var v: Vector2 = _get_launch_velocity()
+    var pos: Vector2 = player_position + MUZZLE_OFFSET
     for i in range(24):
         trajectory.add_point(pos)
         v.y+=GRAVITY*0.055
         pos+=v*0.055
 
 func _begin_charge() -> void:
-    if projectile_active or battle_over:
+    if projectile_active or battle_over or enemy_turn_active:
         return
     charge_held = true
     status_label.text = "蓄力中……放開按鈕即可開炮。"
@@ -317,7 +355,7 @@ func _release_charge() -> void:
     _fire()
 
 func _fire() -> void:
-    if projectile_active or battle_over or enemy_hp<=0:
+    if projectile_active or battle_over or enemy_turn_active or enemy_hp <= 0:
         return
     if stamina<20:
         status_label.text="體力不足！"
@@ -325,11 +363,11 @@ func _fire() -> void:
     stamina=maxf(0,stamina-20)
     _update_bars()
     player.play("throw")
-    var angle:=deg_to_rad(angle_slider.value)
-    var force:=power_slider.value*8.5*(1.25 if power_item_active else 1.0)
-    power_item_active=false
-    projectile_velocity=Vector2(force*cos(angle),-force*sin(angle))
-    projectile_position=player_position+Vector2(32,-38)
+    shot_damage_multiplier = 1.25 if power_item_active else 1.0
+    power_item_active = false
+    projectile_velocity = _get_launch_velocity()
+    projectile_position = player_position + MUZZLE_OFFSET
+    _spawn_source_burst(projectile_position, "51036")
     projectile_label.position=projectile_position
     projectile_label.visible=true
     projectile_active=true
@@ -340,9 +378,11 @@ func _fire() -> void:
         player.play("idle")
 
 func _hit_enemy() -> void:
+    _spawn_source_burst(projectile_position, "500231")
+    _spawn_source_burst(projectile_position, "51036")
     projectile_active=false
     projectile_label.visible=false
-    var damage:=int(85+power_slider.value*1.5)
+    var damage: int = roundi((85.0 + power_slider.value * 1.5) * shot_damage_multiplier)
     enemy_hp=maxf(0,enemy_hp-damage)
     enemy_hp_bar.value=enemy_hp
     status_label.text="命中！造成 %d 點傷害" % damage
@@ -356,6 +396,7 @@ func _hit_enemy() -> void:
         _enemy_turn()
 
 func _missed() -> void:
+    _spawn_source_burst(projectile_position, "51036")
     projectile_active=false
     projectile_label.visible=false
     shots+=1
@@ -363,10 +404,13 @@ func _missed() -> void:
     _enemy_turn()
 
 func _enemy_turn() -> void:
-    if battle_over:
+    if battle_over or enemy_turn_active:
         return
+    enemy_turn_active = true
+    turn_label.text = "敵人行動中　｜　請稍候"
     await get_tree().create_timer(0.9).timeout
     if battle_over:
+        enemy_turn_active = false
         return
     player.play("hit")
     var damage:=18 if shield_active else 32
@@ -378,6 +422,7 @@ func _enemy_turn() -> void:
         battle_over=true
         player.play("down")
         status_label.text="冒險失敗！請重新挑戰。"
+        enemy_turn_active = false
         var retry:=_button("重新挑戰",Color(0.72,0.26,0.14),48)
         retry.position=Vector2(520,430)
         retry.size=Vector2(240,54)
@@ -386,6 +431,8 @@ func _enemy_turn() -> void:
     else:
         player.play("idle")
         status_label.text="敵人攻擊造成 %d 點傷害，體力恢復。" % damage
+        turn_label.text = "你的回合　｜　調整角度與蓄力"
+        enemy_turn_active = false
         _update_trajectory()
 
 func _use_heal() -> void:
@@ -399,7 +446,7 @@ func _use_power() -> void:
     if battle_over:
         return
     power_item_active=true
-    status_label.text="攻擊強化已啟用，下一發傷害提升 25%。"
+    status_label.text="威力強化已啟用，下一發傷害提升 25%。"
 
 func _use_shield() -> void:
     if battle_over:
