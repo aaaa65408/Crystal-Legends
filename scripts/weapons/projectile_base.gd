@@ -135,7 +135,7 @@ func _resolve_collider(collider: Node) -> bool:
             if is_zero_approx(normal.x):
                 normal = Vector2.LEFT
             velocity = velocity.bounce(normal) * bounce_damping
-            global_position += normal * 3.0
+            global_position += normal * 18.0
             if velocity.length() < MIN_BOUNCE_SPEED:
                 finish()
             return true
@@ -147,7 +147,7 @@ func _resolve_collider(collider: Node) -> bool:
             terrain_bounces_remaining -= 1
             velocity.y = -absf(velocity.y) * bounce_damping
             velocity.x *= bounce_damping
-            global_position.y -= 3.0
+            global_position.y -= 16.0
             if velocity.length() < MIN_BOUNCE_SPEED:
                 finish()
             return true
