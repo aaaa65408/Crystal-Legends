@@ -2,6 +2,7 @@ extends Control
 ## 模組介面層：依模組目錄產生獨立內容面板；不直接操作戰鬥核心。
 
 signal closed
+signal adventure_requested
 
 const Catalog = preload("res://scripts/main/town_module_catalog.gd")
 
@@ -93,7 +94,9 @@ func _build() -> void:
 	layout.add_child(_status_label)
 
 func _on_action(action_name: String) -> void:
-	if _module_id == "adventure" or _module_id == "dungeons" or _module_id == "battle" or _module_id == "training":
+	if _module_id == "adventure" and action_name == "進入主線冒險":
+		adventure_requested.emit()
+	elif _module_id == "dungeons" or _module_id == "battle" or _module_id == "training":
 		_status_label.text = action_name + "：戰鬥入口已保留，接下來會串接共用 BattleSystem。"
 	elif _module_id == "guild" or _module_id == "arena" or _module_id == "leaderboard" or _module_id == "chat":
 		_status_label.text = action_name + "：需要線上伺服器支援，目前顯示本機介面規格。"
