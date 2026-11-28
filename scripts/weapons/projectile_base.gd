@@ -132,7 +132,17 @@ func _resolve_collider(collider: Node) -> bool:
         if wall_response == WallResponse.BOUNCE and wall_bounces_remaining > 0:
             wall_bounces_remaining -= 1
             var normal := Vector2(-signf(velocity.x), 0.0)
-            if is_zero_approx(normal.x):
+            var wall_shape := collider.get_node_or_null("CollisionShape2D") as CollisionShape2D
+            if wall_shape != null and wall_shape.shape is RectangleShape2D:
+                var half_size: Vector2 = (wall_shape.shape as RectangleShape2D).size * 0.5
+                var local_position := collider.to_local(global_position)
+                var x_ratio := absf(local_position.x) / maxf(half_size.x, 1.0)
+                var y_ratio := absf(local_position.y) / maxf(half_size.y, 1.0)
+                if y_ratio > x_ratio:
+                    normal = Vector2(0.0, -signf(local_position.y))
+                else:
+                    normal = Vector2(-signf(local_position.x), 0.0)
+            if normal.length_squared() < 0.5:
                 normal = Vector2.LEFT
             velocity = velocity.bounce(normal) * bounce_damping
             global_position += normal * 18.0
