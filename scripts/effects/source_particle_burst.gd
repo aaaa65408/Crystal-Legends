@@ -85,7 +85,10 @@ func _draw() -> void:
         var age: float = float(particle["age"])
         var life: float = maxf(0.001, float(particle["life"]))
         var progress: float = clampf(age / life, 0.0, 1.0)
-        var particle_color: Color = particle["start_color"].lerp(particle["finish_color"], progress)
+        var start_color: Color = particle["start_color"]
+        var finish_color: Color = particle["finish_color"]
+        var particle_position: Vector2 = particle["position"]
+        var particle_color: Color = start_color.lerp(finish_color, progress)
         var particle_size: float = lerpf(float(particle["start_size"]), float(particle["finish_size"]), progress)
         var radius: float = maxf(0.7, particle_size * 0.16)
-        draw_circle(particle["position"], radius, particle_color)
+        draw_circle(particle_position, radius, particle_color)
