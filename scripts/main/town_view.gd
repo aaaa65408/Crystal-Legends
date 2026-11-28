@@ -1,13 +1,13 @@
 extends Control
 ## 主城圖片互動層。
 ## 正式背景必須使用使用者提供的 1536x864 原圖：
-## res://assets/ui/main_town.webp
+## res://assets/ui/遊戲主介面.webp
 ## 圖片內已經包含建築、資源 HUD、聊天與底部圖示；此腳本不重畫任何視覺元素，
 ## 只在原圖上覆蓋透明點擊熱區。
 
 signal module_requested(module_id: String)
 
-const BACKGROUND_PATH := "res://assets/ui/main_town.webp"
+const BACKGROUND_PATH := "res://assets/ui/遊戲主介面.webp"
 const REFERENCE_SIZE := Vector2(1536.0, 864.0)
 const VIEW_SIZE := Vector2(1280.0, 720.0)
 const SCALE_FACTOR := VIEW_SIZE / REFERENCE_SIZE
