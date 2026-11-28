@@ -54,7 +54,7 @@ func configure(
         value = weapon_data.get("damage")
         if value != null: damage = float(value)
         value = weapon_data.get("wall_response")
-        if value != null: wall_response = int(value)
+        if value != null: wall_response = int(value) as WallResponse
         value = weapon_data.get("gravity_scale")
         if value != null: gravity_scale = float(value) * charge_power * charge_power
         value = weapon_data.get("rotation_speed")
@@ -82,8 +82,8 @@ func _physics_process(delta: float) -> void:
         finish()
         return
 
-    var gravity: float = float(ProjectSettings.get_setting("physics/2d/default_gravity", 980.0))
-    velocity.y += gravity * gravity_scale * delta
+    var gravity_acceleration: float = float(ProjectSettings.get_setting("physics/2d/default_gravity", 980.0))
+    velocity.y += gravity_acceleration * gravity_scale * delta
     velocity.x += wind_acceleration * delta
     _spin_phase += rotation_speed * delta
     rotation = velocity.angle() + _spin_phase
@@ -137,9 +137,10 @@ func _resolve_collider(collider: Node) -> bool:
             wall_bounces_remaining -= 1
             var normal := Vector2(-signf(velocity.x), 0.0)
             var wall_shape := collider.get_node_or_null("CollisionShape2D") as CollisionShape2D
-            if wall_shape != null and wall_shape.shape is RectangleShape2D:
+            var wall_node := collider as Node2D
+            if wall_shape != null and wall_shape.shape is RectangleShape2D and wall_node != null:
                 var half_size: Vector2 = (wall_shape.shape as RectangleShape2D).size * 0.5
-                var local_position := collider.to_local(global_position)
+                var local_position: Vector2 = wall_node.to_local(global_position)
                 var x_ratio := absf(local_position.x) / maxf(half_size.x, 1.0)
                 var y_ratio := absf(local_position.y) / maxf(half_size.y, 1.0)
                 if y_ratio > x_ratio:
