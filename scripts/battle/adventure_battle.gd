@@ -85,27 +85,28 @@ func _process(delta: float) -> void:
         _update_trajectory()
 
 func _unhandled_input(event: InputEvent) -> void:
-    if not event is InputEventKey:
+    var key_event := event as InputEventKey
+    if key_event == null:
         return
 
-    if not event.pressed:
-        if event.keycode == KEY_LEFT or event.keycode == KEY_A:
+    if not key_event.pressed:
+        if key_event.keycode == KEY_LEFT or key_event.keycode == KEY_A:
             move_left = false
-        elif event.keycode == KEY_RIGHT or event.keycode == KEY_D:
+        elif key_event.keycode == KEY_RIGHT or key_event.keycode == KEY_D:
             move_right = false
-        elif (event.keycode == KEY_SPACE or event.keycode == KEY_ENTER) and charge_held:
+        elif (key_event.keycode == KEY_SPACE or key_event.keycode == KEY_ENTER) and charge_held:
             charge_held = false
             if not battle_over and not enemy_turn_active:
                 _fire()
         return
 
-    if battle_over or enemy_turn_active or event.echo:
+    if battle_over or enemy_turn_active or key_event.echo:
         return
-    if event.keycode == KEY_LEFT or event.keycode == KEY_A:
+    if key_event.keycode == KEY_LEFT or key_event.keycode == KEY_A:
         move_left = true
-    elif event.keycode == KEY_RIGHT or event.keycode == KEY_D:
+    elif key_event.keycode == KEY_RIGHT or key_event.keycode == KEY_D:
         move_right = true
-    elif event.keycode == KEY_SPACE or event.keycode == KEY_ENTER:
+    elif key_event.keycode == KEY_SPACE or key_event.keycode == KEY_ENTER:
         charge_held = true
         status_label.text = "蓄力中……放開按鍵即可開炮。"
 
