@@ -8,7 +8,7 @@
 
 將原始圖片放在：
 
-`res://assets/ui/main_town.webp`
+`res://assets/ui/遊戲主介面.webp`
 
 本次對話附件已整理成 WebP 檔案，保留原圖尺寸與畫面。請將檔案複製到專案上述路徑。GitHub connector 目前只能建立 UTF-8 文字檔，無法把本次對話的二進位圖片直接推送到 repository，因此圖片本身仍需透過 GitHub Desktop 加入專案。
 
