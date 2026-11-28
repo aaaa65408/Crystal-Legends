@@ -116,15 +116,8 @@ func _position_health_panels() -> void:
     var panel_scale := Vector2(0.78, 0.78)
     left_health_panel.scale = panel_scale
     right_health_panel.scale = panel_scale
-    var scaled_size := Vector2(265.0, 108.0) * panel_scale
-    left_health_panel.position = Vector2(
-        left_spawn.global_position.x - scaled_size.x * 0.5,
-        left_spawn.global_position.y + 3.0
-    )
-    right_health_panel.position = Vector2(
-        right_spawn.global_position.x - scaled_size.x * 0.5,
-        right_spawn.global_position.y + 3.0
-    )
+    left_health_panel.position = Vector2(20.0, 105.0)
+    right_health_panel.position = Vector2(1054.0, 105.0)
 
 func _spawn_selected_characters() -> void:
     var left_character: CharacterBase = character_manager.spawn_character(
@@ -152,7 +145,7 @@ func _begin_aim(pointer: Vector2) -> bool:
         return false
     # 相機已經只顯示當前玩家領地，因此整個可視戰場都可用來瞄準。
     # 頂端 125 px 保留給固定 HUD，避免點選武器/場景選單時誤發射。
-    if pointer.y < 125.0:
+    if pointer.y < 205.0:
         return false
     if battle_manager.current_phase not in [BattleManager.Phase.PLAYER_ONE_TURN, BattleManager.Phase.PLAYER_TWO_TURN]:
         return false
@@ -299,6 +292,10 @@ func _update_camera_follow(delta: float) -> void:
 
 func _sync_stage_selector() -> void:
     var ids: Array[StringName] = [&"forest_waterfall", &"desert_ruins", &"ice_kingdom", &"lava_volcano"]
+    var names: Array[String] = ["森林瀑布", "沙漠遺跡", "冰雪王國", "熔岩火山"]
+    stage_selector.clear()
+    for stage_name in names:
+        stage_selector.add_item(stage_name)
     for index in range(ids.size()):
         if ids[index] == background.get_current_stage_id():
             stage_selector.select(index)
