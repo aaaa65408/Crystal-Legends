@@ -10,7 +10,7 @@
 
 `res://assets/ui/遊戲主介面.webp`
 
-本次對話附件已整理成 WebP 檔案，保留原圖尺寸與畫面。請將檔案複製到專案上述路徑。GitHub connector 目前只能建立 UTF-8 文字檔，無法把本次對話的二進位圖片直接推送到 repository，因此圖片本身仍需透過 GitHub Desktop 加入專案。
+原圖已成功提交至 GitHub 分支 `fix/main-town-reference-image`，路徑為 `assets/ui/遊戲主畫面.webp`。檔案大小約 380 KB。
 
 ## 互動實作
 
@@ -22,4 +22,4 @@
 
 ## 驗證限制
 
-尚未在 Godot 4.7 執行場景載入或 Android 實機測試。請先確認圖片已放到指定路徑，再開啟專案驗證點擊熱區位置；如有偏差，依實機截圖微調座標。
+尚未在 Godot 4.7 執行場景載入或 Android 實機測試。圖片已存在於分支。開啟 Godot 4.7 後，請驗證圖片載入與點擊熱區位置；如有偏差，依實機截圖微調座標。
