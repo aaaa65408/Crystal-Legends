@@ -170,10 +170,11 @@ horizontal_alignment = 1
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 text = "再戰一次"
-pressed.connect(_on_restart_pressed)
 
 [node name="MenuButton" type="Button" parent="HUD/ResultPanel/PanelContent"]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 text = "返回大廳"
-pressed.connect(_on_menu_pressed)
+
+[connection signal="pressed" from="HUD/ResultPanel/PanelContent/RestartButton" to="." method="_on_restart_pressed"]
+[connection signal="pressed" from="HUD/ResultPanel/PanelContent/MenuButton" to="." method="_on_menu_pressed"]
