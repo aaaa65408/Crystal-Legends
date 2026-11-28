@@ -104,3 +104,17 @@ Autoload 僅保留 `SceneRouter` 與 `GameSession`。角色、武器、回合、
 ## Phase 16：米雅待機序列
 
 已整合使用者另行提供的 5 張 180×180 RGBA PNG，覆蓋米雅待機動畫並以 5 FPS 循環播放。詳細來源與檔案位置見 `docs/PHASE16_MIA_IDLE_SEQUENCE.md`。
+
+
+## Phase 17：Bounce 原始資源研究與戰鬥回饋改良
+
+- 已盤點 `Bounce` main 分支完整 Git tree：68,852 個項目、61,957 個檔案；副檔名與主要資源群組數量見 `data/bounce_source_inventory.json`。
+- 來源戰鬥資源群組擴充至 bullet、blast、crater、particle、skill、buff、livings、animation、emotion。
+- 已將來源 plist 粒子參數（目前已整理 249 組 profile）接入單人冒險戰鬥，使用程序化圓點作為尚未解碼原始貼圖時的替代渲染。
+- 投射物命中改為線段到敵人的最近距離測試，降低高速飛行時穿過目標的漏判。
+- 預覽軌跡與實際發射共用速度與槍口偏移；敵方回合期間鎖定玩家發射。
+- 威力道具現在會正確加成下一次命中傷害，而不是只加發射速度。
+- `.bomb` 地形遮罩仍未視覺驗證 bit order，尚未接入即時地形破壞。
+- 詳細研究證據與限制見 `docs/PHASE17_BOUNCE_RESEARCH_AND_COMBAT_IMPROVEMENTS.md`。
+
+本階段未在 Godot runtime 執行測試；需要在本機 Godot 4 開啟專案進行 parser 與遊戲驗收。
