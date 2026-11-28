@@ -109,7 +109,7 @@ func _move_with_swept_collision(from_position: Vector2, to_position: Vector2) ->
 
     for step_index in range(1, steps + 1):
         var sample_position := from_position.lerp(to_position, float(step_index) / float(steps))
-        query.transform = Transform2D(rotation, sample_position)
+        query.transform = Transform2D(rotation, sample_position) * collision_shape.transform
         var hits := get_world_2d().direct_space_state.intersect_shape(query, 8)
         _distance_travelled += global_position.distance_to(sample_position)
         global_position = sample_position
