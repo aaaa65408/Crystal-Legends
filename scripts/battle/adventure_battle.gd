@@ -85,25 +85,29 @@ func _process(delta: float) -> void:
         _update_trajectory()
 
 func _unhandled_input(event: InputEvent) -> void:
-    if battle_over or enemy_turn_active:
+    if not event is InputEventKey:
         return
-    if event is InputEventKey and event.pressed and not event.echo:
-        if event.keycode == KEY_LEFT or event.keycode == KEY_A:
-            move_left = true
-        elif event.keycode == KEY_RIGHT or event.keycode == KEY_D:
-            move_right = true
-        elif event.keycode == KEY_SPACE or event.keycode == KEY_ENTER:
-            charge_held = true
-            status_label.text = "蓄力中……放開按鍵即可開炮。"
-    elif event is InputEventKey and not event.pressed:
+
+    if not event.pressed:
         if event.keycode == KEY_LEFT or event.keycode == KEY_A:
             move_left = false
         elif event.keycode == KEY_RIGHT or event.keycode == KEY_D:
             move_right = false
-        elif event.keycode == KEY_SPACE or event.keycode == KEY_ENTER:
-            if charge_held:
-                charge_held = false
+        elif (event.keycode == KEY_SPACE or event.keycode == KEY_ENTER) and charge_held:
+            charge_held = false
+            if not battle_over and not enemy_turn_active:
                 _fire()
+        return
+
+    if battle_over or enemy_turn_active or event.echo:
+        return
+    if event.keycode == KEY_LEFT or event.keycode == KEY_A:
+        move_left = true
+    elif event.keycode == KEY_RIGHT or event.keycode == KEY_D:
+        move_right = true
+    elif event.keycode == KEY_SPACE or event.keycode == KEY_ENTER:
+        charge_held = true
+        status_label.text = "蓄力中……放開按鍵即可開炮。"
 
 func _build_world() -> void:
     var bg := TextureRect.new()
@@ -397,6 +401,7 @@ func _hit_enemy() -> void:
 
 func _missed() -> void:
     _spawn_source_burst(projectile_position, "51036")
+    shot_damage_multiplier = 1.0
     projectile_active=false
     projectile_label.visible=false
     shots+=1
@@ -407,6 +412,9 @@ func _enemy_turn() -> void:
     if battle_over or enemy_turn_active:
         return
     enemy_turn_active = true
+    charge_held = false
+    move_left = false
+    move_right = false
     turn_label.text = "敵人行動中　｜　請稍候"
     await get_tree().create_timer(0.9).timeout
     if battle_over:
