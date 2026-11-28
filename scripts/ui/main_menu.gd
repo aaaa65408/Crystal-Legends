@@ -44,7 +44,7 @@ func _build() -> void:
     back.pressed.connect(func(): SceneRouter.change_to("res://scenes/menu/ModeSelect.tscn"))
     add_child(back)
 
-    var title := _label("選擇你的冒險者", 29, Color(1,0.89,0.65))
+    var title := _label("選擇冒險角色", 29, Color(1,0.89,0.65))
     title.position = Vector2(0,112)
     title.size = Vector2(1280,44)
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -125,7 +125,8 @@ func _select_stage(index: int) -> void:
     stage_name_label.text = str(STAGES[selected_stage].name)
 
 func _start_adventure() -> void:
-    GameSession.configure_adventure(CHARACTER_IDS[selected_character], STAGES[selected_stage].id)
+    var character_id: StringName = CHARACTER_IDS[selected_character]
+    GameSession.configure_adventure(character_id, STAGES[selected_stage].id)
     SceneRouter.change_to("res://scenes/battle/AdventureBattle.tscn")
 
 func _panel(_unused: String, x: float, y: float, w: float, h: float, fill: Color) -> Panel:

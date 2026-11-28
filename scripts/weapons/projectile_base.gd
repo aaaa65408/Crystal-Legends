@@ -1,6 +1,6 @@
 extends Area2D
 class_name ProjectileBase
-## 投射物本體：飛行、旋轉與碰撞；傷害交由 DamageSystem。
+## 投射物本體：飛行、旋轉與掃掠碰撞；傷害交由 DamageSystem。
 
 signal target_hit(target: Node, damage: float, hit_position: Vector2)
 signal wall_contact(projectile: ProjectileBase)
@@ -13,11 +13,13 @@ enum WallResponse { STOP, BOUNCE }
 @export var max_lifetime: float = 8.0
 
 @onready var weapon_visual: Polygon2D = $WeaponVisual
+@onready var collision_shape: CollisionShape2D = $CollisionShape2D
 
 var velocity: Vector2 = Vector2.ZERO
 var gravity_scale: float = 1.0
 var wind_acceleration: float = 0.0
 var terrain_bounces_remaining: int = 0
+var wall_bounces_remaining: int = 3
 var bounce_damping: float = 0.72
 var impact_fuse: float = 0.0
 var _fuse_remaining: float = -1.0
@@ -29,10 +31,14 @@ var _finished: bool = false
 var _spin_phase: float = 0.0
 var _distance_travelled: float = 0.0
 const OWNER_SPAWN_CLEARANCE: float = 80.0
+const SWEEP_STEP: float = 6.0
+const MIN_BOUNCE_SPEED: float = 45.0
 
 func _ready() -> void:
-    body_entered.connect(_on_body_entered)
-    area_entered.connect(_on_area_entered)
+    # 使用物理空間形狀查詢逐段掃掠，避免高速 Area2D 單幀跨過窄碰撞體。
+    # 關閉訊號式監測，避免掃掠查詢與 body_entered/area_entered 重複結算。
+    monitoring = false
+    monitorable = false
     _build_visual()
 
 func configure(
@@ -48,7 +54,7 @@ func configure(
         value = weapon_data.get("damage")
         if value != null: damage = float(value)
         value = weapon_data.get("wall_response")
-        if value != null: wall_response = int(value)
+        if value != null: wall_response = int(value) as WallResponse
         value = weapon_data.get("gravity_scale")
         if value != null: gravity_scale = float(value) * charge_power * charge_power
         value = weapon_data.get("rotation_speed")
@@ -76,69 +82,120 @@ func _physics_process(delta: float) -> void:
         finish()
         return
 
-    var gravity: float = float(ProjectSettings.get_setting("physics/2d/default_gravity", 980.0))
-    velocity.y += gravity * gravity_scale * delta
+    var gravity_acceleration: float = float(ProjectSettings.get_setting("physics/2d/default_gravity", 980.0))
+    velocity.y += gravity_acceleration * gravity_scale * delta
     velocity.x += wind_acceleration * delta
-    var previous_position := global_position
-    global_position += velocity * delta
-    _distance_travelled += previous_position.distance_to(global_position)
     _spin_phase += rotation_speed * delta
     rotation = velocity.angle() + _spin_phase
 
-func _on_body_entered(body: Node2D) -> void:
+    var previous_position := global_position
+    var next_position := previous_position + velocity * delta
+    _move_with_swept_collision(previous_position, next_position)
+
+func _move_with_swept_collision(from_position: Vector2, to_position: Vector2) -> void:
+    if collision_shape == null or collision_shape.shape == null or collision_shape.disabled:
+        global_position = to_position
+        _distance_travelled += from_position.distance_to(to_position)
+        return
+
+    var distance := from_position.distance_to(to_position)
+    var steps := maxi(1, ceili(distance / SWEEP_STEP))
+    var query := PhysicsShapeQueryParameters2D.new()
+    query.shape = collision_shape.shape
+    query.collision_mask = collision_mask
+    query.collide_with_bodies = true
+    query.collide_with_areas = true
+    query.exclude = [get_rid()]
+
+    for step_index in range(1, steps + 1):
+        var sample_position := from_position.lerp(to_position, float(step_index) / float(steps))
+        # 以投射物完整全域基底為基礎，只替換取樣位置，再乘上碰撞形狀的本地變換。
+        # 這同時保留父節點旋轉／縮放，避免只用 rotation 丟失全域座標資訊。
+        var projectile_transform := global_transform
+        projectile_transform.origin = sample_position
+        query.transform = projectile_transform * collision_shape.transform
+        var hits := get_world_2d().direct_space_state.intersect_shape(query, 8)
+        _distance_travelled += global_position.distance_to(sample_position)
+        global_position = sample_position
+
+        for hit in hits:
+            var collider := hit.get("collider") as Node
+            if collider == null or not is_instance_valid(collider):
+                continue
+            if _resolve_collider(collider):
+                return
+
+    global_position = to_position
+
+func _resolve_collider(collider: Node) -> bool:
     if _finished:
-        return
-    if body.is_in_group("arena_wall"):
+        return true
+
+    if collider.is_in_group("arena_wall"):
         wall_contact.emit(self)
-        if wall_response == WallResponse.BOUNCE:
-            velocity.x = -velocity.x
-            global_position.x += signf(velocity.x) * 8.0
-            return
+        if wall_response == WallResponse.BOUNCE and wall_bounces_remaining > 0:
+            wall_bounces_remaining -= 1
+            var normal := Vector2(-signf(velocity.x), 0.0)
+            var wall_shape := collider.get_node_or_null("CollisionShape2D") as CollisionShape2D
+            var wall_node := collider as Node2D
+            if wall_shape != null and wall_shape.shape is RectangleShape2D and wall_node != null:
+                var half_size: Vector2 = (wall_shape.shape as RectangleShape2D).size * 0.5
+                var local_position: Vector2 = wall_node.to_local(global_position)
+                var x_ratio := absf(local_position.x) / maxf(half_size.x, 1.0)
+                var y_ratio := absf(local_position.y) / maxf(half_size.y, 1.0)
+                if y_ratio > x_ratio:
+                    normal = Vector2(0.0, -signf(local_position.y))
+                else:
+                    normal = Vector2(-signf(local_position.x), 0.0)
+            if normal.length_squared() < 0.5:
+                normal = Vector2.LEFT
+            velocity = velocity.bounce(normal) * bounce_damping
+            global_position += normal * 18.0
+            if velocity.length() < MIN_BOUNCE_SPEED:
+                finish()
+            return true
         finish()
-        return
-    if body.is_in_group("arena_ground"):
+        return true
+
+    if collider.is_in_group("arena_ground"):
         if terrain_bounces_remaining > 0 and absf(velocity.y) > 90.0:
             terrain_bounces_remaining -= 1
             velocity.y = -absf(velocity.y) * bounce_damping
             velocity.x *= bounce_damping
-            global_position.y -= 9.0
-            return
+            global_position.y -= 16.0
+            if velocity.length() < MIN_BOUNCE_SPEED:
+                finish()
+            return true
         if impact_fuse > 0.0:
             _fuse_remaining = impact_fuse
             velocity = Vector2.ZERO
-            return
+            return true
         finish()
-        return
-    if body.is_in_group("arena_bounds") or body.is_in_group("arena_boundary"):
-        finish()
-        return
+        return true
 
-    if body.has_method("take_damage"):
-        var target_faction: Variant = body.get("faction_id")
-        # 發射時投射物可能與自己的碰撞體短暫重疊；先讓它離開出生區，
-        # 之後若真的回頭打中自己，就照常造成傷害。
-        if target_faction != null and int(target_faction) == owner_faction_id and _distance_travelled < OWNER_SPAWN_CLEARANCE:
-            return
-        target_hit.emit(body, damage, global_position)
+    if collider.is_in_group("arena_bounds") or collider.is_in_group("arena_boundary"):
         finish()
+        return true
 
-func _on_area_entered(area: Area2D) -> void:
-    if _finished:
-        return
-    var target := area.get_parent()
+    var target: Node = collider
+    if collider is Area2D:
+        target = collider.get_parent()
     if is_instance_valid(target) and target.has_method("take_damage"):
         var target_faction: Variant = target.get("faction_id")
+        # 出生區內短暫重疊不算命中；離開出生區後回頭打中自己仍正常造成傷害。
         if target_faction != null and int(target_faction) == owner_faction_id and _distance_travelled < OWNER_SPAWN_CLEARANCE:
-            return
+            return false
         target_hit.emit(target, damage, global_position)
         finish()
+        return true
+
+    return false
 
 func finish() -> void:
     if _finished:
         return
     _finished = true
     projectile_finished.emit()
-    set_deferred("monitoring", false)
     queue_free()
 
 func _build_visual() -> void:

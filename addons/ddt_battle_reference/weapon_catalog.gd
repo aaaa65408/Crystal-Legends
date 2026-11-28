@@ -7,7 +7,12 @@ var groups := {
     "bullet": "Projectile / weapon visuals and animation resources",
     "blast": "Impact / explosion animation resources",
     "crater": "Terrain crater resources",
-    "particle": "Particle emitter configurations"
+    "particle": "Particle emitter configurations",
+    "skill": "Combat skill icon and reference resources",
+    "buff": "Buff and status-effect icons",
+    "livings": "Combat living/entity visual and animation resources",
+    "animation": "Grouped combat effect animation resources",
+    "emotion": "Battle emote and expression resources"
 }
 
 func get_group_names() -> Array[String]:
