@@ -22,11 +22,13 @@ const ENEMY_MAX_HP := 420.0
 const MAX_STAMINA := 240.0
 const ParticleProfileDBScript = preload("res://addons/ddt_battle_reference/particle_profile_db.gd")
 const SourceParticleBurstScript = preload("res://scripts/effects/source_particle_burst.gd")
+const DestructibleTerrainScript = preload("res://scripts/battle/destructible_terrain.gd")
 
 var player: AnimatedSprite2D
 var enemy_label: Label
 var projectile_label: Label
 var trajectory: Line2D
+var terrain_manager: Node2D
 var angle_slider: HSlider
 var power_slider: HSlider
 var angle_value: Label
@@ -128,8 +130,16 @@ func _advance_projectile(delta: float) -> void:
             _hit_player_from_own_projectile()
             return
 
-        if projectile_position.y > 555.0 or projectile_position.x > 1240.0 or projectile_position.x < 0.0:
+        if projectile_position.x > 1270.0 or projectile_position.x < 10.0:
             _missed()
+            return
+
+        # 以高度場檢查地面命中，不再用固定 y=555 的平面判定。
+        var terrain_y := float(terrain_manager.call("get_surface_y", projectile_position.x))
+        if projectile_velocity.y > 0.0 and projectile_position.y >= terrain_y:
+            projectile_position.y = terrain_y
+            projectile_label.position = projectile_position
+            _impact_terrain()
             return
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -172,16 +182,11 @@ func _build_world() -> void:
     dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(dim)
 
-    var ground := ColorRect.new()
-    ground.color = Color(0.10,0.24,0.10,0.96)
-    ground.position = Vector2(0,535)
-    ground.size = Vector2(1280,185)
-    add_child(ground)
-    var ground_highlight := ColorRect.new()
-    ground_highlight.color = Color(0.35,0.52,0.19,1)
-    ground_highlight.position = Vector2(0,535)
-    ground_highlight.size = Vector2(1280,9)
-    add_child(ground_highlight)
+    # 冒險模式使用可變形地形；此處不載入中央牆或舊雙人 Arena。
+    terrain_manager = DestructibleTerrainScript.new()
+    terrain_manager.name = "DestructibleTerrain"
+    terrain_manager.z_index = 2
+    add_child(terrain_manager)
 
     player = AnimatedSprite2D.new()
     player.position = player_position
@@ -466,6 +471,40 @@ func _hit_enemy() -> void:
         battle_over = true
         _play_player_animation("win")
         status_label.text = "勝利！毒針蜂已被擊敗。"
+        turn_label.text = "關卡完成　｜　獲得經驗與金幣"
+        _show_battle_result(true)
+    else:
+        _enemy_turn()
+
+func _impact_terrain() -> void:
+    if not projectile_active:
+        return
+    const BLAST_RADIUS: float = 76.0
+    const CRATER_DEPTH: float = 82.0
+    _spawn_source_burst(projectile_position, "500231")
+    _spawn_source_burst(projectile_position, "51036")
+    terrain_manager.call("apply_explosion", projectile_position, BLAST_RADIUS, CRATER_DEPTH)
+
+    var enemy_distance := projectile_position.distance_to(enemy_position)
+    var dealt_damage := 0
+    if enemy_distance <= BLAST_RADIUS + PROJECTILE_HIT_RADIUS:
+        var falloff := 1.0 - clampf(enemy_distance / (BLAST_RADIUS + PROJECTILE_HIT_RADIUS), 0.0, 1.0)
+        dealt_damage = roundi((35.0 + 85.0 * falloff) * shot_damage_multiplier)
+        enemy_hp = maxf(0.0, enemy_hp - dealt_damage)
+        if is_instance_valid(enemy_hp_bar):
+            enemy_hp_bar.value = enemy_hp
+
+    _finish_projectile(true)
+    shot_damage_multiplier = 1.0
+    shots += 1
+    if dealt_damage > 0:
+        status_label.text = "爆炸挖出彈坑！範圍傷害 %d" % dealt_damage
+    else:
+        status_label.text = "爆炸挖出彈坑！地形已改變。"
+
+    if enemy_hp <= 0.0:
+        battle_over = true
+        _play_player_animation("win")
         turn_label.text = "關卡完成　｜　獲得經驗與金幣"
         _show_battle_result(true)
     else:
