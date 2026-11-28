@@ -19,8 +19,14 @@ func clear_effects() -> void:
         child.queue_free()
 
 func _trim_effects_if_needed() -> void:
-    var active_effects := get_children()
+    # queue_free() 會在本幀結束時才真正移除節點，因此排除已排程刪除的特效，
+    # 並在建立新特效前從最舊的有效子節點開始回收。
+    var active_effects: Array[Node] = []
+    for child in get_children():
+        if is_instance_valid(child) and not child.is_queued_for_deletion():
+            active_effects.append(child)
+
     while active_effects.size() >= max_active_effects:
         var oldest := active_effects.pop_front()
-        if is_instance_valid(oldest):
+        if is_instance_valid(oldest) and not oldest.is_queued_for_deletion():
             oldest.queue_free()
