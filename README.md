@@ -118,3 +118,10 @@ Autoload 僅保留 `SceneRouter` 與 `GameSession`。角色、武器、回合、
 - 詳細研究證據與限制見 `docs/PHASE17_BOUNCE_RESEARCH_AND_COMBAT_IMPROVEMENTS.md`。
 
 本階段未在 Godot runtime 執行測試；需要在本機 Godot 4 開啟專案進行 parser 與遊戲驗收。
+
+
+## 第三階段：效能與發布準備
+- Bounce 來源完整性與限制、Crystal-Legends Godot 專案結構、第三階段改良與 Android 發布待辦見 `docs/PHASE3_SOURCE_INTEGRITY_AND_RELEASE_PLAN.md`。
+- 戰鬥場景可按 F3 開啟效能監控（FPS、物件／節點數、Draw Calls、靜態記憶體）；預設關閉。
+- 命中特效同時存在數量預設上限 24，投射物掃掠碰撞已納入碰撞形狀本地 Transform。
+- 尚未在 Godot 4.7 或 Android 實機執行驗收；效能指標需以實測為準。
