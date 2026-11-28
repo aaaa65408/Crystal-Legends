@@ -33,7 +33,7 @@ func _build() -> void:
 		missing.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(missing)
 		var warning := Label.new()
-		warning.text = "缺少主城原圖：請將你提供的 1536×864 圖片放到 assets/ui/main_town.webp"
+		warning.text = "缺少主城原圖：請確認 assets/ui/遊戲主畫面.webp 已加入專案"
 		warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		warning.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -53,7 +53,7 @@ func _build() -> void:
 	_add_hotspot("fashion", Rect2(825, 485, 225, 170), "時裝屋")
 	_add_hotspot("inventory", Rect2(1060, 485, 205, 175), "背包")
 	_add_hotspot("arena", Rect2(1070, 365, 230, 115), "競技場")
-	_add_hotspot("profile", Rect2(665, 205, 245, 275), "主城中心")
+	_add_hotspot("profile", Rect2(680, 390, 215, 78), "主城中心")
 
 	# 右側活動圖示與上方設定按鈕。
 	_add_hotspot("login_rewards", Rect2(1195, 65, 120, 120), "七日登入")
