@@ -36,7 +36,7 @@ func _build() -> void:
     shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(shade)
 
-    var header := _panel("單人冒險・戰前整備", 24, 18, 1232, 76, Color(0.05,0.08,0.14,0.88))
+    var header := _panel("本機雙人・戰前整備", 24, 18, 1232, 76, Color(0.05,0.08,0.14,0.88))
     add_child(header)
     var back := _button("‹ 返回關卡", Color(0.26,0.34,0.43), 42)
     back.position = Vector2(40,32)
@@ -44,7 +44,7 @@ func _build() -> void:
     back.pressed.connect(func(): SceneRouter.change_to("res://scenes/menu/ModeSelect.tscn"))
     add_child(back)
 
-    var title := _label("選擇你的冒險者", 29, Color(1,0.89,0.65))
+    var title := _label("選擇左方出戰角色", 29, Color(1,0.89,0.65))
     title.position = Vector2(0,112)
     title.size = Vector2(1280,44)
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -100,7 +100,7 @@ func _build() -> void:
         b.pressed.connect(func(): _select_stage(i))
         stage_row.add_child(b)
 
-    var start := _button("開始冒險　➜", Color(0.86,0.29,0.10), 62)
+    var start := _button("開始雙人對戰　➜", Color(0.86,0.29,0.10), 62)
     start.position = Vector2(790,625)
     start.size = Vector2(260,58)
     start.add_theme_font_size_override("font_size",23)
@@ -125,8 +125,10 @@ func _select_stage(index: int) -> void:
     stage_name_label.text = str(STAGES[selected_stage].name)
 
 func _start_adventure() -> void:
-    GameSession.configure_adventure(CHARACTER_IDS[selected_character], STAGES[selected_stage].id)
-    SceneRouter.change_to("res://scenes/battle/AdventureBattle.tscn")
+    var left_id: StringName = CHARACTER_IDS[selected_character]
+    var right_id: StringName = &"eve" if left_id == &"lia" else &"lia"
+    GameSession.configure_match(GameSession.MatchMode.LOCAL, left_id, right_id, STAGES[selected_stage].id)
+    SceneRouter.change_to("res://scenes/battle/BattleScene.tscn")
 
 func _panel(_unused: String, x: float, y: float, w: float, h: float, fill: Color) -> Panel:
     var p := Panel.new()
