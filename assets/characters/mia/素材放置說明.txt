@@ -1,0 +1,3 @@
+米雅 的正式角色 PNG 素材放置位置。
+目前遊戲使用向量佔位角色。正式透明 PNG 可放在此資料夾，
+再到 resources/characters/mia.tres 指定 sprite_texture。

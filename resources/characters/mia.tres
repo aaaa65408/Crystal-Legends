@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/characters/character_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+character_id = &"mia"
+display_name = "米雅"
+max_health = 100.0
+body_color = Color(0.56, 0.78, 0.55, 1)
+accent_color = Color(0.95, 0.66, 0.40, 1)
+hair_color = Color(0.34, 0.27, 0.22, 1)

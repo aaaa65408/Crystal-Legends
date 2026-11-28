@@ -1,0 +1,17 @@
+ThrowBattle Godot 4 專案安裝方式
+
+方式 A（建議，最穩定）：
+1. 先將 ZIP 解壓縮到一般資料夾，例如 D:/GodotProjects/ThrowBattle。
+2. 開啟 Godot Project Manager。
+3. 點選「匯入」。
+4. 選擇解壓縮資料夾內的 project.godot。
+5. 點選「匯入並編輯」。
+
+方式 B：
+如果使用「從封存檔安裝」，請選擇本 ZIP。
+本 ZIP 已將 project.godot 放在封存檔根目錄，不再多包一層資料夾。
+
+注意：
+- 不要只把 ZIP 裡的 assets 或 scenes 子資料夾單獨搬出。
+- 解壓後 project.godot 必須與 scenes、scripts、assets、resources 資料夾同一層。
+- 本階段尚需在 Godot 編輯器執行實際驗證；如果有錯誤訊息，請截圖回傳。

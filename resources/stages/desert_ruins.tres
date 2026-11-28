@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/stage_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/02_沙漠遺跡.png" id="2"]
+
+[ext_resource type="Texture2D" path="res://assets/walls/沙漠遺跡石牆.png" id="3"]
+
+[resource]
+script = ExtResource("1")
+stage_id = &"desert_ruins"
+display_name = "沙漠遺跡"
+background_texture = ExtResource("2")
+wall_texture = ExtResource("3")

@@ -1,0 +1,20 @@
+[gd_scene load_steps=2 format=3]
+
+[sub_resource type="RectangleShape2D" id="GroundCollision"]
+size = Vector2(1280, 120)
+
+[node name="Ground" type="StaticBody2D" groups=["arena_ground"]]
+position = Vector2(640, 660)
+collision_layer = 1
+collision_mask = 0
+
+[node name="GroundVisual" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(-640, -60, 640, -60, 640, 60, -640, 60)
+color = Color(0.24, 0.29, 0.34, 1)
+
+[node name="GroundTopLine" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(-640, -60, 640, -60, 640, -54, -640, -54)
+color = Color(0.54, 0.67, 0.71, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("GroundCollision")

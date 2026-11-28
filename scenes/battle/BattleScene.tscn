@@ -1,0 +1,58 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/artillery_battle.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/battle/terrain_field.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/battle/battle_background.gd" id="3"]
+[ext_resource type="Resource" path="res://resources/stages/forest_waterfall.tres" id="4"]
+[ext_resource type="Resource" path="res://resources/stages/desert_ruins.tres" id="5"]
+[ext_resource type="Resource" path="res://resources/stages/ice_kingdom.tres" id="6"]
+[ext_resource type="Resource" path="res://resources/stages/lava_volcano.tres" id="7"]
+[ext_resource type="Script" path="res://scripts/managers/battle_manager.gd" id="8"]
+[ext_resource type="Script" path="res://scripts/managers/turn_manager.gd" id="9"]
+[ext_resource type="Script" path="res://scripts/managers/weapon_manager.gd" id="10"]
+[ext_resource type="PackedScene" path="res://scenes/characters/CharacterManager.tscn" id="11"]
+[ext_resource type="PackedScene" path="res://scenes/weapons/ProjectileBase.tscn" id="12"]
+
+[node name="BattleScene" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(640, 360)
+zoom = Vector2(1, 1)
+enabled = true
+
+[node name="Background" type="Sprite2D" parent="."]
+z_index = -100
+script = ExtResource("3")
+stages = [ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7")]
+default_stage_id = &"forest_waterfall"
+
+[node name="Arena" type="Node2D" parent="."]
+
+[node name="Terrain" type="Node2D" parent="Arena"]
+script = ExtResource("2")
+
+[node name="Characters" type="Node2D" parent="."]
+
+[node name="Projectiles" type="Node2D" parent="."]
+
+[node name="AimLine" type="Line2D" parent="."]
+z_index = 20
+width = 3.0
+default_color = Color(1, 0.9, 0.35, 0.95)
+antialiased = true
+
+[node name="Managers" type="Node" parent="."]
+
+[node name="BattleManager" type="Node" parent="Managers"]
+script = ExtResource("8")
+
+[node name="TurnManager" type="Node" parent="Managers"]
+script = ExtResource("9")
+
+[node name="WeaponManager" type="Node2D" parent="Managers"]
+script = ExtResource("10")
+projectile_scene = ExtResource("12")
+projectile_container = NodePath("../../Projectiles")
+
+[node name="CharacterManager" parent="Managers" instance=ExtResource("11")]

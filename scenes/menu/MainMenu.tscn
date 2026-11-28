@@ -1,0 +1,75 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1"]
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="CenterContainer" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="VBoxContainer" parent="CenterContainer"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Title" type="Label" parent="CenterContainer/Panel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 42
+text = "THROW BATTLE"
+horizontal_alignment = 1
+
+
+[node name="LeftCharacterRow" type="HBoxContainer" parent="CenterContainer/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="LeftCharacterLabel" type="Label" parent="CenterContainer/Panel/LeftCharacterRow"]
+layout_mode = 2
+text = "左方角色"
+
+[node name="LeftCharacterSelector" type="OptionButton" parent="CenterContainer/Panel/LeftCharacterRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(220, 44)
+
+[node name="RightCharacterRow" type="HBoxContainer" parent="CenterContainer/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RightCharacterLabel" type="Label" parent="CenterContainer/Panel/RightCharacterRow"]
+layout_mode = 2
+text = "右方角色"
+
+[node name="RightCharacterSelector" type="OptionButton" parent="CenterContainer/Panel/RightCharacterRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(220, 44)
+
+[node name="LocalBattleButton" type="Button" parent="CenterContainer/Panel"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(300, 58)
+text = "本機雙人對戰"
+
+[node name="AIBattleButton" type="Button" parent="CenterContainer/Panel"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(300, 58)
+text = "玩家對 AI（第二階段）"
+
+[node name="OnlineBattleButton" type="Button" parent="CenterContainer/Panel"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(300, 58)
+text = "線上對戰（第三階段）"

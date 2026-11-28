@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/characters/character_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+character_id = &"eve"
+display_name = "艾芙"
+max_health = 110.0
+body_color = Color(0.42, 0.72, 0.86, 1)
+accent_color = Color(0.96, 0.84, 0.48, 1)
+hair_color = Color(0.30, 0.38, 0.58, 1)

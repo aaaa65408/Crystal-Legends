@@ -1,0 +1,23 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/center_wall.gd" id="1"]
+
+[sub_resource type="RectangleShape2D" id="WallCollision"]
+size = Vector2(145, 324)
+
+[node name="CenterWall" type="StaticBody2D" groups=["arena_wall"]]
+position = Vector2(640, 438)
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("1")
+viewport_height_ratio = 0.45
+floor_y = 600.0
+collision_width_ratio = 0.88
+
+[node name="WallSprite" type="Sprite2D" parent="."]
+centered = true
+texture_filter = 1
+z_index = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("WallCollision")
