@@ -42,6 +42,7 @@ func _build() -> void:
 
 func _add_top_hud() -> void:
 	var profile := _panel(Vector2(16, 12), Vector2(260, 82))
+	add_child(profile)
 	var profile_text := _label("冒險者　Lv.01\n戰力 120　經驗 0 / 100", 17, Color(1.0, 0.92, 0.75))
 	profile_text.position = Vector2(28, 22)
 	profile_text.size = Vector2(230, 60)
@@ -75,7 +76,8 @@ func _add_right_menu() -> void:
 	for i in range(entries.size()):
 		var button := _gold_button(entries[i][1], Vector2(1120, 100 + i * 83), Vector2(145, 58))
 		button.add_theme_font_size_override("font_size", 16)
-		button.pressed.connect(func(): module_requested.emit(entries[i][0]))
+		var module_id: String = entries[i][0]
+		button.pressed.connect(func(): module_requested.emit(module_id))
 		add_child(button)
 
 func _add_bottom_bar() -> void:
@@ -96,7 +98,8 @@ func _add_bottom_bar() -> void:
 		button.add_theme_color_override("font_color", Color(1.0, 0.93, 0.75))
 		button.add_theme_stylebox_override("normal", _button_style(Color(0.08, 0.12, 0.18, 0.94)))
 		button.add_theme_stylebox_override("hover", _button_style(Color(0.24, 0.20, 0.15, 0.98)))
-		button.pressed.connect(func(): module_requested.emit(entries[i][0]))
+		var module_id: String = entries[i][0]
+		button.pressed.connect(func(): module_requested.emit(module_id))
 		add_child(button)
 
 func _add_chat() -> void:
