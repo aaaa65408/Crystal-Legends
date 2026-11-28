@@ -28,6 +28,7 @@ func _trim_effects_if_needed() -> void:
             active_effects.append(child)
 
     while active_effects.size() >= effect_limit:
-        var oldest := active_effects.pop_front()
+        var oldest: Node = active_effects[0]
+        active_effects.remove_at(0)
         if is_instance_valid(oldest) and not oldest.is_queued_for_deletion():
             oldest.queue_free()
