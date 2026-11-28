@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://scripts/battle/battle_scene.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/battle/battle_background.gd" id="2"]
@@ -13,6 +13,11 @@
 [ext_resource type="PackedScene" path="res://scenes/weapons/ProjectileBase.tscn" id="11"]
 [ext_resource type="PackedScene" path="res://scenes/ui/CharacterHealthPanel.tscn" id="12"]
 [ext_resource type="PackedScene" path="res://scenes/effects/HitEffect.tscn" id="13"]
+[ext_resource type="Script" path="res://scripts/managers/battle_manager.gd" id="14"]
+[ext_resource type="Script" path="res://scripts/managers/turn_manager.gd" id="15"]
+[ext_resource type="Script" path="res://scripts/managers/weapon_manager.gd" id="16"]
+[ext_resource type="Script" path="res://scripts/managers/damage_system.gd" id="17"]
+[ext_resource type="Script" path="res://scripts/managers/effect_manager.gd" id="18"]
 
 [node name="BattleScene" type="Node2D"]
 script = ExtResource("1")
@@ -52,21 +57,24 @@ antialiased = true
 [node name="Managers" type="Node" parent="."]
 
 [node name="BattleManager" type="Node" parent="Managers"]
-script = ExtResource("1")
+script = ExtResource("14")
 
 [node name="TurnManager" type="Node" parent="Managers"]
+script = ExtResource("15")
 
 [node name="CharacterManager" parent="Managers" instance=ExtResource("10")]
 
 [node name="WeaponManager" type="Node2D" parent="Managers"]
-script = ExtResource("1")
+script = ExtResource("16")
 projectile_scene = ExtResource("11")
 projectile_container = NodePath("../../Projectiles")
 
 [node name="DamageSystem" type="Node" parent="Managers"]
+script = ExtResource("17")
 
 [node name="EffectManager" type="Node2D" parent="Managers"]
-script = ExtResource("1")
+script = ExtResource("18")
+hit_effect_scene = ExtResource("13")
 
 [node name="BattleCamera" type="Camera2D" parent="."]
 position = Vector2(260, 445)
@@ -133,5 +141,3 @@ offset_top = 105.0
 [node name="RightHealthPanel" parent="HUD" instance=ExtResource("12")]
 offset_left = 995.0
 offset_top = 105.0
-
-[node name="HitEffects" type="Node2D" parent="."]
