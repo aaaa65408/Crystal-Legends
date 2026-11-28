@@ -93,7 +93,7 @@ func _physics_process(delta: float) -> void:
     _move_with_swept_collision(previous_position, next_position)
 
 func _move_with_swept_collision(from_position: Vector2, to_position: Vector2) -> void:
-    if collision_shape == null or collision_shape.shape == null:
+    if collision_shape == null or collision_shape.shape == null or collision_shape.disabled:
         global_position = to_position
         _distance_travelled += from_position.distance_to(to_position)
         return
@@ -109,7 +109,11 @@ func _move_with_swept_collision(from_position: Vector2, to_position: Vector2) ->
 
     for step_index in range(1, steps + 1):
         var sample_position := from_position.lerp(to_position, float(step_index) / float(steps))
-        query.transform = Transform2D(rotation, sample_position) * collision_shape.transform
+        # 以投射物完整全域基底為基礎，只替換取樣位置，再乘上碰撞形狀的本地變換。
+        # 這同時保留父節點旋轉／縮放，避免只用 rotation 丟失全域座標資訊。
+        var projectile_transform := global_transform
+        projectile_transform.origin = sample_position
+        query.transform = projectile_transform * collision_shape.transform
         var hits := get_world_2d().direct_space_state.intersect_shape(query, 8)
         _distance_travelled += global_position.distance_to(sample_position)
         global_position = sample_position
