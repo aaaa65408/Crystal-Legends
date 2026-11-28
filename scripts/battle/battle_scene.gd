@@ -36,6 +36,8 @@ const PREVIEW_DURATION: float = 2.0
 @onready var battle_camera: Camera2D = $BattleCamera
 @onready var left_health_panel: CharacterHealthPanel = $HUD/LeftHealthPanel
 @onready var right_health_panel: CharacterHealthPanel = $HUD/RightHealthPanel
+@onready var result_panel: Control = $HUD/ResultPanel
+@onready var result_label: Label = $HUD/ResultPanel/PanelContent/ResultLabel
 
 var _aiming: bool = false
 var _aim_start: Vector2 = Vector2.ZERO
@@ -51,6 +53,7 @@ var _active_projectiles: int = 0
 var _battle_ended: bool = false
 
 func _ready() -> void:
+    result_panel.visible = false
     battle_manager.setup_battle(turn_manager)
     background.background_changed.connect(_on_background_changed)
     stage_selector.item_selected.connect(_on_stage_selected)
@@ -254,6 +257,8 @@ func _on_character_died(character_id: StringName, faction_id: int) -> void:
     aim_line.clear_points()
     var winner_id := 2 if faction_id == 1 else 1
     status_label.text = "%s 倒下｜%s 獲勝" % [character_id, "右方" if winner_id == 2 else "左方"]
+    result_label.text = "%s 獲勝！" % ("右方" if winner_id == 2 else "左方")
+    result_panel.visible = true
     battle_manager.finish_battle(winner_id)
 
 func _on_phase_changed(phase: BattleManager.Phase) -> void:
@@ -311,3 +316,9 @@ func _on_background_changed(stage_id: StringName, display_name: String) -> void:
     stage_label.text = "場景：%s" % display_name
     center_wall.set_stage(stage_id)
     stage_changed.emit(stage_id, display_name)
+
+func _on_restart_pressed() -> void:
+    SceneRouter.change_to("res://scenes/battle/BattleScene.tscn")
+
+func _on_menu_pressed() -> void:
+    SceneRouter.change_to("res://scenes/menu/GameHub.tscn")
