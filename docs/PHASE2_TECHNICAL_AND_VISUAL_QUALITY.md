@@ -17,7 +17,7 @@
 - 在 Godot 4.7 實際測試牆面正撞、斜撞、擦邊、連續反彈、地面反彈、角色命中及自傷。
 - 確認所有武器的 `wall_response`、`terrain_bounces`、碰撞遮罩與碰撞形狀設定符合預期。
 - 目前掃掠以固定 6 units 取樣；若有極薄或高速特殊碰撞體，仍需壓力測試與必要時改用更精確的 shape cast/運動測試。
-- `ArenaBounds.tscn` 定義左右與天花板邊界，但目前檢查到的 `scenes/battle/BattleScene.tscn` 並未實例化該場景；需先確認實際雙人戰鬥場景組裝路徑，再決定接入位置。
+- `scenes/battle/BattleScene.tscn` 現已實例化 `ArenaBounds.tscn`，左右與天花板邊界正式接入雙人戰鬥場景。
 
 ## 06｜鏡頭與戰鬥場景
 
@@ -29,10 +29,13 @@
 - 回合狀態切換時，鏡頭重新聚焦下一位玩家。
 - `CenterWall.tscn` 與 `center_wall.gd` 已有獨立石牆碰撞體，石牆美術依場景切換，碰撞形狀不依賴貼圖透明區。
 
-### 發現的場景接線風險
-- 目前 `scenes/battle/BattleScene.tscn` 指向 `scripts/battle/artillery_battle.gd`，其節點樹是可破壞地形砲戰場景。
-- `scripts/battle/battle_scene.gd` 則要求 `Arena/CenterWall`、`Arena/SpawnPoints/LeftSpawn`、`Arena/SpawnPoints/RightSpawn`、HUD 等節點；這些節點並未出現在上述 `BattleScene.tscn`。
-- 因此不能把這兩個場景／腳本視為已經完成同一條雙人戰鬥入口。合併前應先確認選單實際切換到哪個場景，並建立專屬雙人戰鬥場景組裝檔，避免直接覆蓋砲戰模式。
+### 已完成的場景接線修正
+- `scenes/battle/BattleScene.tscn` 已直接改掛 `scripts/battle/battle_scene.gd`，不再掛載舊的 `artillery_battle.gd`。
+- 新場景已實例化 `CenterWall`、`Ground`、`ArenaBounds`、左右出生點、`CharacterManager`、`ProjectileBase`、`DamageSystem`、`EffectManager` 與雙方血量面板。
+- `BattleManager`、`TurnManager`、`WeaponManager`、`DamageSystem`、`EffectManager` 均已接上各自專責腳本，節點路徑對應戰鬥控制器的 onready 引用。
+- `scripts/ui/main_menu.gd` 的開始按鈕已改為設定本機雙人對戰資料，並直接切換至 `BattleScene.tscn`；左方角色使用玩家選擇，右方角色自動選擇不同角色。
+- `ArenaBounds.tscn` 已正式接入；HUD 血量面板移至畫面上方固定位置，瞄準輸入排除 HUD 區域。
+- `StageSelector` 現在會先建立四個場景選項，再同步目前選取的場景。
 
 ### 尚待驗收
 - 在 16:9、不同視窗尺寸及手機橫向解析度測試鏡頭裁切。
@@ -70,6 +73,7 @@
 
 ## 本分支修改範圍
 
-- 已修改：`scripts/weapons/projectile_base.gd`（掃掠碰撞、牆面反射阻尼、反彈推出與次數限制）。
-- 尚未修改：場景入口、角色圖檔、動畫素材、UI 場景及結算畫面。
+- 已修改：`scripts/weapons/projectile_base.gd`、`scenes/battle/BattleScene.tscn`、`scripts/battle/battle_scene.gd`、`scripts/ui/main_menu.gd`。
+- 已替換：舊砲戰場景接線與單人冒險開始流程，改由新版本機雙人戰鬥架構接管主戰鬥入口。
+- 尚未修改：角色圖檔與動畫素材；勝利／失敗結算畫面及重新開始流程仍待實作。
 - 未執行 Godot Editor/Runtime；本分支目前不能標記為「已通過遊戲測試」。
