@@ -22,6 +22,7 @@ func _build() -> void:
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	background.stretch_mode = TextureRect.STRETCH_SCALE
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(background)
 	if ResourceLoader.exists(BACKGROUND_PATH):
 		background.texture = load(BACKGROUND_PATH)
 	else:
@@ -40,7 +41,6 @@ func _build() -> void:
 		warning.add_theme_color_override("font_color", Color.WHITE)
 		warning.add_theme_font_size_override("font_size", 24)
 		add_child(warning)
-	add_child(background)
 
 	# 建築熱區：以下座標全部以使用者提供的 1536x864 原圖為基準。
 	_add_hotspot("smithy", Rect2(345, 205, 220, 100), "鐵匠鋪｜武器製作與強化")
