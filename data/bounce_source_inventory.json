@@ -1,0 +1,48 @@
+{
+  "source_repository": "aaaa65408/Bounce",
+  "branch": "main",
+  "inventory_method": "GitHub recursive Git tree listing",
+  "tree_entries": 68852,
+  "files": 61957,
+  "file_types": {
+    "png": {"count": 29074, "bytes": 1415642497},
+    "skel": {"count": 18499, "bytes": 124475950},
+    "atlas": {"count": 11076, "bytes": 6379642},
+    "bomb": {"count": 932, "bytes": 2288330},
+    "ogg": {"count": 751, "bytes": 131048198},
+    "plist": {"count": 509, "bytes": 3212653},
+    "zip": {"count": 313, "bytes": 142061424},
+    "fui": {"count": 232, "bytes": 8795932},
+    "json": {"count": 171, "bytes": 122580},
+    "map": {"count": 163, "bytes": 41954129},
+    "mp4": {"count": 84, "bytes": 378825051},
+    "jpg": {"count": 47, "bytes": 7113362},
+    "lua": {"count": 34, "bytes": 619967},
+    "tmx": {"count": 32, "bytes": 318802},
+    "des": {"count": 18, "bytes": 795007},
+    "ttf": {"count": 8, "bytes": 25673212}
+  },
+  "major_resource_groups": {
+    "assets/res/fight/bomb": {"files": 17498, "bytes": 273106124},
+    "assets/res/fight/skill": {"files": 775, "bytes": 2396028},
+    "assets/res/fight/buff": {"files": 243, "bytes": 233141},
+    "assets/res/fight/livings": {"files": 2329, "bytes": 134848288},
+    "assets/res/fight/animation": {"files": 1736, "bytes": 64947604},
+    "assets/res/map": {"files": 1492, "bytes": 218870474},
+    "assets/res/ui": {"files": 10138, "bytes": 387632946}
+  },
+  "selected_source_evidence": {
+    "particle_profile_count_in_bomb_archive": 249,
+    "crater_mask_files_inspected": 462,
+    "simple_crater_mask_layout_matches": 396,
+    "other_or_extended_crater_mask_layouts": 66,
+    "crater_mask_candidate_header": "uint32 little-endian width, uint32 little-endian height, followed by ceil(width/8) packed bytes per row",
+    "crater_mask_bit_order": "MSB-first is provisional and not visually validated"
+  },
+  "format_limitations": {
+    "png": "Several inspected fight assets have non-standard PNG signatures and appear to use a custom packed texture payload; do not assume every .png is directly loadable by Godot.",
+    "skel": "Inspected skeleton files are binary/packed rather than JSON; compatible runtime or decoder is required.",
+    "atlas": "Inspected atlas files contain binary/non-text payload and are not standard plain-text Spine atlases.",
+    "bomb": "396 of 462 inspected crater .bomb files fit the simple dimensions-plus-row-packed-bit layout; 66 need separate format research."
+  }
+}
