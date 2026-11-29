@@ -23,6 +23,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 
 SceneRouter="*res://scripts/core/scene_router.gd"
 GameSession="*res://scripts/core/game_session.gd"
+TownState="*res://scripts/core/town_state.gd"
 
 [display]
 

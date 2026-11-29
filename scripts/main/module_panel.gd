@@ -5,6 +5,7 @@ signal closed
 signal adventure_requested
 
 const Catalog = preload("res://scripts/main/town_module_catalog.gd")
+const SettingsPanelScript = preload("res://scripts/main/settings_panel.gd")
 
 var _module_id := ""
 var _status_label: Label
@@ -19,6 +20,12 @@ func _build() -> void:
 		child.queue_free()
 
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if _module_id == "settings":
+		var settings_view := SettingsPanelScript.new()
+		settings_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		settings_view.closed.connect(func(): closed.emit())
+		add_child(settings_view)
+		return
 	var shade := ColorRect.new()
 	shade.color = Color(0.01, 0.025, 0.045, 0.78)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
