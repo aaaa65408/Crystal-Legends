@@ -67,7 +67,7 @@ func _show_tab(tab_name: String) -> void:
 func _add_audio_row(label_text: String, prefix: String, default_value: float, y: float) -> void:
 	var enabled_key := prefix + "_enabled"
 	var volume_key := prefix + "_volume"
-	_add_toggle_row(label_text, enabled_key, Rect2(720, y, 52, 48))
+	_add_toggle_row("", enabled_key, Rect2(720, y, 52, 48))
 	_add_slider("", volume_key, 0, 100, default_value, Rect2(820, y + 3, 310, 42))
 
 func _add_slider(label_text: String, key: String, minimum: float, maximum: float, fallback: float, rect: Rect2) -> void:
