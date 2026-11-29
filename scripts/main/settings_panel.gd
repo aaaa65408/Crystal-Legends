@@ -87,15 +87,38 @@ func _add_slider(label_text: String, key: String, minimum: float, maximum: float
 	_controls_layer.add_child(slider)
 
 func _add_toggle_row(label_text: String, key: String, rect: Rect2) -> void:
-	var check := CheckButton.new()
-	check.text = label_text
-	check.position = rect.position * SCALE_FACTOR
-	check.size = rect.size * SCALE_FACTOR
-	check.button_pressed = bool(TownState.get_setting(key, true))
-	check.add_theme_font_size_override("font_size", 18)
-	check.add_theme_color_override("font_color", Color(0.30, 0.19, 0.10))
-	check.toggled.connect(func(value: bool): TownState.set_setting(key, value))
-	_controls_layer.add_child(check)
+	var check_image := TextureRect.new()
+	check_image.texture = load("res://assets/ui/金色勾選方框圖示.png") if ResourceLoader.exists("res://assets/ui/金色勾選方框圖示.png") else null
+	check_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	check_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	check_image.position = rect.position * SCALE_FACTOR
+	check_image.size = Vector2(42, 42) * SCALE_FACTOR
+	check_image.visible = bool(TownState.get_setting(key, true))
+	check_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_controls_layer.add_child(check_image)
+
+	var hit := Button.new()
+	hit.position = rect.position * SCALE_FACTOR
+	hit.size = Vector2(48, 48) * SCALE_FACTOR
+	hit.flat = true
+	hit.text = ""
+	hit.focus_mode = Control.FOCUS_NONE
+	hit.modulate = Color(1, 1, 1, 0.01)
+	hit.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	hit.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+	hit.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+	hit.pressed.connect(func():
+		var next_value := not bool(TownState.get_setting(key, true))
+		TownState.set_setting(key, next_value)
+		check_image.visible = next_value
+	)
+	_controls_layer.add_child(hit)
+
+	if not label_text.is_empty():
+		var label := _label(label_text, 18)
+		label.position = (rect.position + Vector2(55, 0)) * SCALE_FACTOR
+		label.size = Vector2(230, 48) * SCALE_FACTOR
+		_controls_layer.add_child(label)
 
 func _add_option_row(label_text: String, key: String, options: Array, rect: Rect2) -> void:
 	var label := _label(label_text, 18)
