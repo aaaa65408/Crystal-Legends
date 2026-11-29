@@ -1,0 +1,86 @@
+extends Node
+## 主城玩家狀態：貨幣、通知、任務與設定集中管理。
+
+signal currency_changed
+signal notification_changed(module_id: String, visible: bool)
+signal task_count_changed(count: int)
+signal setting_changed(key: String, value)
+
+var gold: int = 0
+var diamonds: int = 0
+var premium_gems: int = 0
+
+var pending_task_count: int = 0
+var _new_content: Dictionary = {}
+
+var settings := {
+	"music_enabled": true,
+	"music_volume": 100.0,
+	"sfx_enabled": true,
+	"sfx_volume": 100.0,
+	"voice_enabled": true,
+	"voice_volume": 100.0,
+	"run_speed": 3,
+	"language": "繁體中文",
+	"fps_limit": "60 FPS",
+	"vibration": true,
+	"screen_shake": true,
+	"show_damage": true
+}
+
+func set_currency(new_gold: int, new_diamonds: int, new_premium_gems: int) -> void:
+	gold = maxi(0, new_gold)
+	diamonds = maxi(0, new_diamonds)
+	premium_gems = maxi(0, new_premium_gems)
+	currency_changed.emit()
+
+func set_pending_task_count(count: int) -> void:
+	pending_task_count = maxi(0, count)
+	task_count_changed.emit(pending_task_count)
+
+func add_pending_task(amount: int = 1) -> void:
+	set_pending_task_count(pending_task_count + maxi(0, amount))
+
+func complete_pending_task(amount: int = 1) -> void:
+	set_pending_task_count(pending_task_count - maxi(0, amount))
+
+func has_pending_tasks() -> bool:
+	return pending_task_count > 0
+
+func mark_new_content(module_id: String) -> void:
+	_new_content[module_id] = true
+	notification_changed.emit(module_id, true)
+
+func acknowledge_module(module_id: String) -> void:
+	if bool(_new_content.get(module_id, false)):
+		_new_content[module_id] = false
+		notification_changed.emit(module_id, false)
+
+func has_new_content(module_id: String) -> bool:
+	return bool(_new_content.get(module_id, false))
+
+func set_setting(key: String, value) -> void:
+	settings[key] = value
+	setting_changed.emit(key, value)
+	_apply_audio_setting(key, value)
+
+func get_setting(key: String, fallback = null):
+	return settings.get(key, fallback)
+
+func _apply_audio_setting(key: String, value) -> void:
+	var bus_name := ""
+	if key.begins_with("music_"):
+		bus_name = "Music"
+	elif key.begins_with("sfx_"):
+		bus_name = "SFX"
+	elif key.begins_with("voice_"):
+		bus_name = "Voice"
+	if bus_name.is_empty():
+		return
+	var bus_index := AudioServer.get_bus_index(bus_name)
+	if bus_index < 0:
+		return
+	if key.ends_with("_enabled"):
+		AudioServer.set_bus_mute(bus_index, not bool(value))
+	elif key.ends_with("_volume"):
+		AudioServer.set_bus_volume_db(bus_index, linear_to_db(clampf(float(value) / 100.0, 0.0, 1.0)))
