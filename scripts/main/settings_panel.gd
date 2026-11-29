@@ -83,7 +83,17 @@ func _add_slider(label_text: String, key: String, minimum: float, maximum: float
 	slider.max_value = maximum
 	slider.step = 1
 	slider.value = float(TownState.get_setting(key, fallback))
-	slider.value_changed.connect(func(value: float): TownState.set_setting(key, value if key != "run_speed" else int(value)))
+	var value_label := _label(str(int(slider.value)), 15)
+	value_label.position = (rect.position + Vector2(rect.size.x - 35, -5)) * SCALE_FACTOR
+	value_label.size = Vector2(35, 40) * SCALE_FACTOR
+	_controls_layer.add_child(value_label)
+	slider.add_theme_stylebox_override("slider", StyleBoxEmpty.new())
+	slider.add_theme_stylebox_override("grabber_area", StyleBoxEmpty.new())
+	slider.add_theme_stylebox_override("grabber_area_highlight", StyleBoxEmpty.new())
+	slider.value_changed.connect(func(value: float):
+		value_label.text = str(int(value))
+		TownState.set_setting(key, value if key != "run_speed" else int(value))
+	)
 	_controls_layer.add_child(slider)
 
 func _add_toggle_row(label_text: String, key: String, rect: Rect2) -> void:
@@ -149,7 +159,15 @@ func _add_overlay_button(text_value: String, rect: Rect2, callback: Callable, fo
 
 func _button(text_value: String, rect: Rect2, font_size: int) -> Button:
 	var button := Button.new()
-	button.text = text_value
+	button.text = ""
+	button.tooltip_text = text_value
+	button.flat = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.modulate = Color(1, 1, 1, 0.01)
+	button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	button.position = rect.position * SCALE_FACTOR
 	button.size = rect.size * SCALE_FACTOR
 	button.add_theme_font_size_override("font_size", font_size)
