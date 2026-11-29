@@ -1,19 +1,24 @@
 extends Control
-## 主城圖片互動層。
-## 正式背景必須使用使用者提供的 1536x864 原圖：
-## res://assets/ui/遊戲主介面.webp
-## 圖片內已經包含建築、資源 HUD、聊天與底部圖示；此腳本不重畫任何視覺元素，
-## 只在原圖上覆蓋透明點擊熱區。
+## 主城圖片互動層：只載入原圖，覆蓋透明熱區與動態狀態元件。
 
 signal module_requested(module_id: String)
 
-const BACKGROUND_PATH := "res://assets/ui/遊戲主介面.webp"
+const BACKGROUND_PATH := "res://assets/ui/遊戲主畫面.webp"
+const RED_DOT_PATH := "res://assets/ui/紅色閃亮通知圓點徽章.png"
+const TASK_MARK_PATH := "res://assets/ui/金色邊框紅色驚嘆號通知徽章.png"
 const REFERENCE_SIZE := Vector2(1536.0, 864.0)
 const VIEW_SIZE := Vector2(1280.0, 720.0)
 const SCALE_FACTOR := VIEW_SIZE / REFERENCE_SIZE
 
+var _notification_badges: Dictionary = {}
+var _task_badge: TextureRect
+
 func _ready() -> void:
 	_build()
+	TownState.notification_changed.connect(_on_notification_changed)
+	TownState.task_count_changed.connect(_on_task_count_changed)
+	_sync_all_notifications()
+	_sync_task_badge()
 
 func _build() -> void:
 	var background := TextureRect.new()
@@ -22,27 +27,20 @@ func _build() -> void:
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	background.stretch_mode = TextureRect.STRETCH_SCALE
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(background)
 	if ResourceLoader.exists(BACKGROUND_PATH):
 		background.texture = load(BACKGROUND_PATH)
 	else:
 		push_error("Missing main town artwork: " + BACKGROUND_PATH)
-		var missing := ColorRect.new()
-		missing.color = Color(0.08, 0.10, 0.14, 1.0)
-		missing.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		missing.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(missing)
-		var warning := Label.new()
-		warning.text = "缺少主城原圖：請確認 assets/ui/遊戲主畫面.webp 已加入專案"
-		warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		warning.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		warning.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		warning.add_theme_color_override("font_color", Color.WHITE)
-		warning.add_theme_font_size_override("font_size", 24)
-		add_child(warning)
+	add_child(background)
 
-	# 建築熱區：以下座標全部以使用者提供的 1536x864 原圖為基準。
+	# 貨幣數值由玩家狀態提供。原圖內的示意數字以遮罩覆蓋，初始一律為 0。
+	_add_currency_display("gold", Rect2(858, 8, 112, 46))
+	_add_currency_display("diamonds", Rect2(1090, 8, 92, 46))
+	_add_currency_display("premium_gems", Rect2(1320, 8, 58, 46))
+	TownState.currency_changed.connect(_refresh_currency)
+	_refresh_currency()
+
+	# 建築透明熱區，座標以原始 1536x864 美術為準。
 	_add_hotspot("smithy", Rect2(345, 205, 220, 100), "鐵匠鋪｜武器製作與強化")
 	_add_hotspot("guild", Rect2(700, 145, 205, 95), "公會")
 	_add_hotspot("shop", Rect2(990, 170, 190, 105), "商城")
@@ -55,7 +53,7 @@ func _build() -> void:
 	_add_hotspot("arena", Rect2(1070, 365, 230, 115), "競技場")
 	_add_hotspot("profile", Rect2(680, 390, 215, 78), "主城中心")
 
-	# 右側活動圖示與上方設定按鈕。
+	# 右側活動與設定入口。
 	_add_hotspot("login_rewards", Rect2(1195, 65, 120, 120), "七日登入")
 	_add_hotspot("events", Rect2(1300, 65, 120, 120), "精彩活動")
 	_add_hotspot("event_center", Rect2(1400, 65, 125, 120), "限時活動")
@@ -64,16 +62,17 @@ func _build() -> void:
 	_add_hotspot("topup", Rect2(1400, 355, 125, 100), "儲值")
 	_add_hotspot("settings", Rect2(1440, 0, 95, 70), "設定")
 
-	# 左上角玩家資訊、信件、好友、排行、日曆；不改動原圖文字與圖示。
-	_add_hotspot("profile", Rect2(0, 0, 360, 130), "玩家資料")
-	_add_hotspot("chat", Rect2(15, 125, 290, 70), "信件、好友與社交")
+	# 左上玩家與社交入口。
+	_add_hotspot("profile", Rect2(0, 0, 150, 115), "玩家資料")
+	_add_hotspot("mail", Rect2(15, 125, 70, 70), "信件")
+	_add_hotspot("friends", Rect2(85, 125, 70, 70), "好友")
 	_add_hotspot("leaderboard", Rect2(160, 120, 70, 70), "排行")
 	_add_hotspot("missions", Rect2(235, 120, 75, 70), "每日簽到與任務")
 
 	# 左下聊天窗。
 	_add_hotspot("chat", Rect2(0, 675, 470, 185), "聊天頻道")
 
-	# 底部功能列。保留原圖圖示，透明熱區只負責接收點擊。
+	# 底部功能列。
 	_add_hotspot("battle", Rect2(525, 730, 115, 130), "對戰")
 	_add_hotspot("dungeons", Rect2(635, 730, 115, 130), "副本")
 	_add_hotspot("inventory", Rect2(745, 730, 115, 130), "背包")
@@ -84,6 +83,35 @@ func _build() -> void:
 	_add_hotspot("achievements", Rect2(1285, 730, 105, 130), "成就")
 	_add_hotspot("leaderboard", Rect2(1385, 730, 100, 130), "排行")
 	_add_hotspot("other", Rect2(1480, 730, 56, 130), "其他")
+
+	# 紅點僅代表有尚未查看的新內容；點開對應入口即清除。
+	_add_notification_badge("login_rewards", Rect2(1280, 72, 30, 30))
+	_add_notification_badge("events", Rect2(1385, 72, 30, 30))
+	_add_notification_badge("event_center", Rect2(1490, 72, 30, 30))
+	_add_notification_badge("event_center", Rect2(1490, 180, 30, 30))
+	_add_notification_badge("welfare", Rect2(1490, 270, 30, 30))
+	_add_notification_badge("topup", Rect2(1490, 360, 30, 30))
+	_add_notification_badge("settings", Rect2(1490, 0, 30, 30))
+	_add_notification_badge("battle", Rect2(620, 735, 28, 28))
+	_add_notification_badge("dungeons", Rect2(735, 735, 28, 28))
+	_add_notification_badge("inventory", Rect2(845, 735, 28, 28))
+	_add_notification_badge("fashion", Rect2(955, 735, 28, 28))
+	_add_notification_badge("equipment", Rect2(1065, 735, 28, 28))
+	_add_notification_badge("skills", Rect2(1175, 735, 28, 28))
+	_add_notification_badge("codex", Rect2(1285, 735, 28, 28))
+	_add_notification_badge("achievements", Rect2(1390, 735, 28, 28))
+	_add_notification_badge("leaderboard", Rect2(1490, 735, 28, 28))
+	_add_notification_badge("other", Rect2(1510, 735, 24, 24))
+
+	# 任務驚嘆號與紅點不同：只依目前可處理任務數量顯示。
+	_task_badge = TextureRect.new()
+	_task_badge.texture = load(TASK_MARK_PATH) if ResourceLoader.exists(TASK_MARK_PATH) else null
+	_task_badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_task_badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	_task_badge.position = Vector2(365, 295) * SCALE_FACTOR
+	_task_badge.size = Vector2(52, 52) * SCALE_FACTOR
+	_task_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_task_badge)
 
 func _add_hotspot(module_id: String, reference_rect: Rect2, hint: String) -> void:
 	var button := Button.new()
@@ -100,5 +128,69 @@ func _add_hotspot(module_id: String, reference_rect: Rect2, hint: String) -> voi
 	button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
 	button.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
 	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	button.pressed.connect(func(): module_requested.emit(module_id))
+	button.pressed.connect(func():
+		TownState.acknowledge_module(module_id)
+		module_requested.emit(module_id)
+	)
 	add_child(button)
+
+func _add_currency_display(currency_key: String, reference_rect: Rect2) -> void:
+	var panel := Panel.new()
+	panel.name = "Currency_" + currency_key
+	panel.position = reference_rect.position * SCALE_FACTOR
+	panel.size = reference_rect.size * SCALE_FACTOR
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.015, 0.065, 0.13, 0.96)
+	style.border_color = Color(0.70, 0.82, 0.96, 0.95)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(9)
+	panel.add_theme_stylebox_override("panel", style)
+	var value := Label.new()
+	value.name = "Value"
+	value.text = "0"
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	value.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	value.add_theme_font_size_override("font_size", 19)
+	value.add_theme_color_override("font_color", Color.WHITE)
+	panel.add_child(value)
+	add_child(panel)
+
+func _refresh_currency() -> void:
+	for key in ["gold", "diamonds", "premium_gems"]:
+		var panel := get_node_or_null("Currency_" + key)
+		if panel != null:
+			panel.get_node("Value").text = str(TownState.get(key))
+
+func _add_notification_badge(module_id: String, reference_rect: Rect2) -> void:
+	var badge := TextureRect.new()
+	badge.texture = load(RED_DOT_PATH) if ResourceLoader.exists(RED_DOT_PATH) else null
+	badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	badge.position = reference_rect.position * SCALE_FACTOR
+	badge.size = reference_rect.size * SCALE_FACTOR
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.visible = TownState.has_new_content(module_id)
+	add_child(badge)
+	if not _notification_badges.has(module_id):
+		_notification_badges[module_id] = []
+	_notification_badges[module_id].append(badge)
+
+func _sync_all_notifications() -> void:
+	for module_id in _notification_badges.keys():
+		_on_notification_changed(str(module_id), TownState.has_new_content(str(module_id)))
+
+func _on_notification_changed(module_id: String, visible: bool) -> void:
+	if not _notification_badges.has(module_id):
+		return
+	for badge in _notification_badges[module_id]:
+		if is_instance_valid(badge):
+			badge.visible = visible
+
+func _sync_task_badge() -> void:
+	if is_instance_valid(_task_badge):
+		_task_badge.visible = TownState.has_pending_tasks()
+
+func _on_task_count_changed(_count: int) -> void:
+	_sync_task_badge()

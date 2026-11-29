@@ -1,0 +1,182 @@
+extends Control
+## 使用玩家上傳的設定介面美術，疊加可操作的 Godot 控制項。
+
+signal closed
+
+const BASIC_ART := "res://assets/ui/卡通風格中文遊戲設置介面.png"
+const FUNCTION_ART := "res://assets/ui/卡通風格遊戲設定介面.png"
+const REFERENCE_SIZE := Vector2(1536.0, 864.0)
+const VIEW_SIZE := Vector2(1280.0, 720.0)
+const SCALE_FACTOR := VIEW_SIZE / REFERENCE_SIZE
+
+var _background: TextureRect
+var _controls_layer: Control
+var _tab := "basic"
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_build()
+
+func _build() -> void:
+	for child in get_children():
+		child.queue_free()
+	_background = TextureRect.new()
+	_background.name = "UploadedSettingsArtwork"
+	_background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_background.stretch_mode = TextureRect.STRETCH_SCALE
+	_background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_background)
+
+	_controls_layer = Control.new()
+	_controls_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_controls_layer)
+	_show_tab(_tab)
+
+func _show_tab(tab_name: String) -> void:
+	_tab = tab_name
+	_background.texture = load(BASIC_ART if _tab == "basic" else FUNCTION_ART) if ResourceLoader.exists(BASIC_ART if _tab == "basic" else FUNCTION_ART) else null
+	for child in _controls_layer.get_children():
+		child.queue_free()
+	if _background.texture == null:
+		var warning := Label.new()
+		warning.text = "設定介面圖片尚未匯入，請確認 assets/ui 內的兩張設定圖片。"
+		warning.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		warning.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_controls_layer.add_child(warning)
+
+	# 兩個頁籤覆蓋在使用者原圖右側的「基礎／功能」標籤區。
+	_add_tab_button("基礎", "basic", Rect2(1390, 250, 125, 105))
+	_add_tab_button("功能", "function", Rect2(1390, 365, 125, 105))
+	_add_overlay_button("✕", Rect2(1450, 160, 75, 75), func(): closed.emit(), 28)
+	_add_overlay_button("返回主城", Rect2(1030, 755, 230, 65), func(): closed.emit(), 19)
+
+	if _tab == "basic":
+		_add_audio_row("音樂", "music", 100, 260)
+		_add_audio_row("音效", "sfx", 100, 335)
+		_add_audio_row("語音", "voice", 100, 410)
+		_add_slider("跑動速度", "run_speed", 1, 5, 3, Rect2(830, 485, 300, 44))
+	else:
+		_add_option_row("語言", "language", ["繁體中文", "简体中文", "English"], Rect2(790, 260, 340, 48))
+		_add_option_row("FPS 上限", "fps_limit", ["30 FPS", "60 FPS", "90 FPS", "120 FPS"], Rect2(790, 335, 340, 48))
+		_add_toggle_row("畫面震動", "screen_shake", Rect2(790, 410, 340, 50))
+		_add_toggle_row("受擊傷害數字", "show_damage", Rect2(790, 475, 340, 50))
+		_add_toggle_row("震動回饋", "vibration", Rect2(790, 540, 340, 50))
+
+func _add_audio_row(label_text: String, prefix: String, default_value: float, y: float) -> void:
+	var enabled_key := prefix + "_enabled"
+	var volume_key := prefix + "_volume"
+	_add_toggle_row("", enabled_key, Rect2(720, y, 52, 48))
+	_add_slider("", volume_key, 0, 100, default_value, Rect2(820, y + 3, 310, 42))
+
+func _add_slider(label_text: String, key: String, minimum: float, maximum: float, fallback: float, rect: Rect2) -> void:
+	if not label_text.is_empty():
+		var label := _label(label_text, 18)
+		label.position = rect.position * SCALE_FACTOR - Vector2(150, 0)
+		label.size = Vector2(145, 42) * SCALE_FACTOR
+		_controls_layer.add_child(label)
+	var slider := HSlider.new()
+	slider.position = rect.position * SCALE_FACTOR
+	slider.size = rect.size * SCALE_FACTOR
+	slider.min_value = minimum
+	slider.max_value = maximum
+	slider.step = 1
+	slider.value = float(TownState.get_setting(key, fallback))
+	var value_label := _label(str(int(slider.value)), 15)
+	value_label.position = (rect.position + Vector2(rect.size.x - 35, -5)) * SCALE_FACTOR
+	value_label.size = Vector2(35, 40) * SCALE_FACTOR
+	_controls_layer.add_child(value_label)
+	slider.add_theme_stylebox_override("slider", StyleBoxEmpty.new())
+	slider.add_theme_stylebox_override("grabber_area", StyleBoxEmpty.new())
+	slider.add_theme_stylebox_override("grabber_area_highlight", StyleBoxEmpty.new())
+	slider.value_changed.connect(func(value: float):
+		value_label.text = str(int(value))
+		TownState.set_setting(key, value if key != "run_speed" else int(value))
+	)
+	_controls_layer.add_child(slider)
+
+func _add_toggle_row(label_text: String, key: String, rect: Rect2) -> void:
+	var check_image := TextureRect.new()
+	check_image.texture = load("res://assets/ui/金色勾選方框圖示.png") if ResourceLoader.exists("res://assets/ui/金色勾選方框圖示.png") else null
+	check_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	check_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	check_image.position = rect.position * SCALE_FACTOR
+	check_image.size = Vector2(42, 42) * SCALE_FACTOR
+	check_image.visible = bool(TownState.get_setting(key, true))
+	check_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_controls_layer.add_child(check_image)
+
+	var hit := Button.new()
+	hit.position = rect.position * SCALE_FACTOR
+	hit.size = Vector2(48, 48) * SCALE_FACTOR
+	hit.flat = true
+	hit.text = ""
+	hit.focus_mode = Control.FOCUS_NONE
+	hit.modulate = Color(1, 1, 1, 0.01)
+	hit.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	hit.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+	hit.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+	hit.pressed.connect(func():
+		var next_value := not bool(TownState.get_setting(key, true))
+		TownState.set_setting(key, next_value)
+		check_image.visible = next_value
+	)
+	_controls_layer.add_child(hit)
+
+	if not label_text.is_empty():
+		var label := _label(label_text, 18)
+		label.position = (rect.position + Vector2(55, 0)) * SCALE_FACTOR
+		label.size = Vector2(230, 48) * SCALE_FACTOR
+		_controls_layer.add_child(label)
+
+func _add_option_row(label_text: String, key: String, options: Array, rect: Rect2) -> void:
+	var label := _label(label_text, 18)
+	label.position = rect.position * SCALE_FACTOR - Vector2(140, 0)
+	label.size = Vector2(135, 48) * SCALE_FACTOR
+	_controls_layer.add_child(label)
+	var option := OptionButton.new()
+	option.position = rect.position * SCALE_FACTOR
+	option.size = rect.size * SCALE_FACTOR
+	for item in options:
+		option.add_item(str(item))
+	var current := str(TownState.get_setting(key, options[0]))
+	for i in range(options.size()):
+		if str(options[i]) == current:
+			option.select(i)
+	option.item_selected.connect(func(index: int): TownState.set_setting(key, options[index]))
+	_controls_layer.add_child(option)
+
+func _add_tab_button(text_value: String, tab_name: String, rect: Rect2) -> void:
+	var button := _button(text_value, rect, 18)
+	button.pressed.connect(func(): _show_tab(tab_name))
+	_controls_layer.add_child(button)
+
+func _add_overlay_button(text_value: String, rect: Rect2, callback: Callable, font_size: int) -> void:
+	var button := _button(text_value, rect, font_size)
+	button.pressed.connect(callback)
+	_controls_layer.add_child(button)
+
+func _button(text_value: String, rect: Rect2, font_size: int) -> Button:
+	var button := Button.new()
+	button.text = ""
+	button.tooltip_text = text_value
+	button.flat = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.modulate = Color(1, 1, 1, 0.01)
+	button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	button.position = rect.position * SCALE_FACTOR
+	button.size = rect.size * SCALE_FACTOR
+	button.add_theme_font_size_override("font_size", font_size)
+	button.add_theme_color_override("font_color", Color(0.36, 0.20, 0.08))
+	return button
+
+func _label(text_value: String, font_size: int) -> Label:
+	var label := Label.new()
+	label.text = text_value
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", Color(0.34, 0.22, 0.13))
+	return label
