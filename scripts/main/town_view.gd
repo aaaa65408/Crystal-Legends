@@ -135,33 +135,27 @@ func _add_hotspot(module_id: String, reference_rect: Rect2, hint: String) -> voi
 	add_child(button)
 
 func _add_currency_display(currency_key: String, reference_rect: Rect2) -> void:
-	var panel := Panel.new()
-	panel.name = "Currency_" + currency_key
-	panel.position = reference_rect.position * SCALE_FACTOR
-	panel.size = reference_rect.size * SCALE_FACTOR
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.015, 0.065, 0.13, 0.96)
-	style.border_color = Color(0.70, 0.82, 0.96, 0.95)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(9)
-	panel.add_theme_stylebox_override("panel", style)
+	# 只覆蓋原圖數字，不建立額外底框，保留原本貨幣圖示與底板。
 	var value := Label.new()
-	value.name = "Value"
+	value.name = "Currency_" + currency_key
 	value.text = "0"
+	value.position = reference_rect.position * SCALE_FACTOR
+	value.size = reference_rect.size * SCALE_FACTOR
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	value.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	value.add_theme_font_size_override("font_size", 19)
 	value.add_theme_color_override("font_color", Color.WHITE)
-	panel.add_child(value)
-	add_child(panel)
+	value.add_theme_color_override("font_shadow_color", Color(0.02, 0.025, 0.04, 0.95))
+	value.add_theme_constant_override("shadow_offset_x", 1)
+	value.add_theme_constant_override("shadow_offset_y", 1)
+	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(value)
 
 func _refresh_currency() -> void:
 	for key in ["gold", "diamonds", "premium_gems"]:
-		var panel := get_node_or_null("Currency_" + key)
-		if panel != null:
-			panel.get_node("Value").text = str(TownState.get(key))
+		var value := get_node_or_null("Currency_" + key) as Label
+		if value != null:
+			value.text = str(TownState.get(key))
 
 func _add_notification_badge(module_id: String, reference_rect: Rect2) -> void:
 	var badge := TextureRect.new()
@@ -181,12 +175,12 @@ func _sync_all_notifications() -> void:
 	for module_id in _notification_badges.keys():
 		_on_notification_changed(str(module_id), TownState.has_new_content(str(module_id)))
 
-func _on_notification_changed(module_id: String, visible: bool) -> void:
+func _on_notification_changed(module_id: String, should_show_badge: bool) -> void:
 	if not _notification_badges.has(module_id):
 		return
 	for badge in _notification_badges[module_id]:
 		if is_instance_valid(badge):
-			badge.visible = visible
+			badge.visible = should_show_badge
 
 func _sync_task_badge() -> void:
 	if is_instance_valid(_task_badge):
