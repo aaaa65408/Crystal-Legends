@@ -13,6 +13,9 @@ var premium_gems: int = 0
 var pending_task_count: int = 0
 var _new_content: Dictionary = {}
 
+var _settings_config := ConfigFile.new()
+const SETTINGS_SAVE_PATH := "user://town_settings.cfg"
+
 var settings := {
 	"music_enabled": true,
 	"music_volume": 100.0,
@@ -27,6 +30,23 @@ var settings := {
 	"screen_shake": true,
 	"show_damage": true
 }
+
+func _ready() -> void:
+	_load_settings()
+	for key in settings.keys():
+		_apply_audio_setting(str(key), settings[key])
+
+func _load_settings() -> void:
+	var error := _settings_config.load(SETTINGS_SAVE_PATH)
+	if error != OK:
+		return
+	for key in settings.keys():
+		settings[key] = _settings_config.get_value("settings", str(key), settings[key])
+
+func _save_settings() -> void:
+	for key in settings.keys():
+		_settings_config.set_value("settings", str(key), settings[key])
+	_settings_config.save(SETTINGS_SAVE_PATH)
 
 func set_currency(new_gold: int, new_diamonds: int, new_premium_gems: int) -> void:
 	gold = maxi(0, new_gold)
@@ -61,6 +81,7 @@ func has_new_content(module_id: String) -> bool:
 
 func set_setting(key: String, value) -> void:
 	settings[key] = value
+	_save_settings()
 	setting_changed.emit(key, value)
 	_apply_audio_setting(key, value)
 
