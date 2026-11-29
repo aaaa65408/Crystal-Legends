@@ -38,11 +38,13 @@ func _build() -> void:
 func _show_tab(tab_name: String) -> void:
 	_tab = tab_name
 	var art_path := BASIC_ART if _tab == "basic" else FUNCTION_ART
-	_background.texture = load(art_path) as Texture2D if ResourceLoader.exists(art_path) else null
+	_background.texture = null
+	if ResourceLoader.exists(art_path):
+		_background.texture = load(art_path) as Texture2D
 
 	for child in _controls_layer.get_children():
 		_controls_layer.remove_child(child)
-		child.free()
+		child.queue_free()
 
 	if _background.texture == null:
 		var warning := Label.new()
@@ -109,7 +111,9 @@ func _add_slider(label_text: String, key: String, minimum: float, maximum: float
 func _add_toggle_row(label_text: String, key: String, rect: Rect2) -> void:
 	var check_image := TextureRect.new()
 	var check_path := "res://assets/ui/金色勾選方框圖示.png"
-	check_image.texture = load(check_path) as Texture2D if ResourceLoader.exists(check_path) else null
+	check_image.texture = null
+	if ResourceLoader.exists(check_path):
+		check_image.texture = load(check_path) as Texture2D
 	check_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	check_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	check_image.position = rect.position * SCALE_FACTOR
